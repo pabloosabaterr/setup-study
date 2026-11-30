@@ -71,7 +71,7 @@ In Claude Code, as two separate prompts:
 /plugin install setup-study@setup-study
 ```
 
-You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run installs everything else. Per-system details, known problems and uninstalling: **[INSTALL.md](INSTALL.md)**.
+You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run installs everything else. Per-system details, known problems and uninstalling: **[INSTALL.md](INSTALL.md)**. Codex, Cursor, Gemini CLI and other agents: [Other agents (untested)](INSTALL.md#other-agents-untested).
 
 > Only install it from this repository. It is Markdown and Python scripts, never binaries.
 
