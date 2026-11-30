@@ -1,6 +1,7 @@
 ---
 name: setup-study
 description: Build study material for a university subject from PDFs. Converts topic slides with markitdown, dedups what slide transitions repeat, renders every slide and exam page to images, converts a folder of past exams, builds a question bank, and writes in LaTeX (compiled with pdflatex) one complete summary per topic (reusing the slides' own diagrams) plus a mega exam with a separate solutions file, and a STUDY.md map of everything for later agents. Incremental on re-runs. Use when the user runs /setup-study, asks to prepare an exam or study material for a subject ("prepare the exam for X", "make summaries and a mock exam", "prepara el examen de X"), or drops topic PDFs and a past-exams folder into a subject directory.
+argument-hint: "[check] | scope and language in words, e.g. lectures 1-6 in Spanish"
 ---
 
 # setup-study
@@ -19,6 +20,8 @@ Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to t
 | `migrate.py <subject> <exams>` | move a folder made before 0.7 to the `.study/` layout |
 
 The user puts the topic PDFs (slides, lab handouts) loose in the subject directory or in a folder they name, and past exams in a subfolder (optionally with per-year subfolders, photos allowed). You convert everything to text and page images, ask which topics are on the exam and which language to write in, build a question bank, produce the LaTeX, and leave a `STUDY.md` that explains the whole folder.
+
+**Arguments.** `check` → read-only status, nothing is converted, written or compiled: run `prepare.py <subject> <exams> [topics] --dry-run` (sources new or changed since the last run), `check.py <subject>` and `bank.py stats .study/question_bank.md`, and report in a few lines: the scope in `study.json`, what is pending, the problems found, and that `/setup-study` applies the pending work. Any other text ("lectures 1 to 6, in Spanish", "I added lectures 21 and 22") is input for steps 3 and 9.
 
 **If `.study/STUDY.md` already exists in the subject directory, read it first**: it is the map of this subject (sources, scope, where each kind of information lives, known gaps). Do not ask the user to explain the structure again.
 

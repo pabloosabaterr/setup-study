@@ -22,6 +22,10 @@ You have forty slide decks, a folder of old exams from the last ten years (half 
 - **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
 
 <p align="center">
+  <img src="assets/before-after.svg" width="860" alt="Before: 22 lecture PDFs, 10 lab handouts and 34 past exams, half scanned. After: one summary PDF per lecture and lab, a mock exam and its solutions in pdf/">
+</p>
+
+<p align="center">
   <img src="assets/demo.png" width="760" alt="A solution from the mock exam: a Round-Robin timeline drawn as a Gantt chart, the READY queue at each step, the end times, and a box of formulas to memorise">
   <br><sub>A solution from a generated mock exam (example data).</sub>
 </p>
@@ -67,9 +71,9 @@ In Claude Code, as two separate prompts:
 /plugin install setup-study@setup-study
 ```
 
-Or copy `plugins/setup-study/skills/setup-study/` to `~/.claude/skills/setup-study/`.
+You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run installs everything else. Per-system details, known problems and uninstalling: **[INSTALL.md](INSTALL.md)**.
 
-**You also need** a LaTeX distribution with `latexmk`: [MacTeX](https://tug.org/mactex/), TeX Live, or MiKTeX plus [Strawberry Perl](https://strawberryperl.com/) on Windows. You also need Python 3.12–3.14. The first run installs everything else in its own virtual environment.
+> Only install it from this repository. It is Markdown and Python scripts, never binaries.
 
 ## Use
 
@@ -86,6 +90,12 @@ You can answer the questions up front:
 ```
 
 Or just ask in your own words: *"prepare the exam for Operating Systems"*, *"I added lectures 21 and 22"*.
+
+To see what is pending without changing anything (new slides or exams, missing PDFs, solutions without their drawing):
+
+```
+/setup-study check
+```
 
 ## Under the hood
 
