@@ -7,6 +7,16 @@ description: Build study material for a university subject from PDFs. Converts t
 
 Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to this skill's base directory (shown when the skill loads); pass absolute paths to subagents.
 
+**Scripts (macOS, Linux, Windows).** All are Python: run them as `python <skill_dir>/scripts/<x>.py …` (on Windows `py` if `python` is not on PATH). They create their own venv on first use (markitdown, pdfminer, pypdfium2, Pillow) and switch to it, so no other tool is needed except a LaTeX distribution with `latexmk` (Perl: included in TeX Live; with MiKTeX install Strawberry Perl). Use them instead of doing the same work by hand or reading logs and files: they print short reports.
+
+| script | does |
+|---|---|
+| `prepare.py <subject> <exams> [topics]` | convert, dedup, render pages (step 2) |
+| `build.py <file.tex>… [--pages 3,7-9 \| --figs]` | compile into `pdf/`, clean aux files, print only errors, undefined refs, overfull boxes and pages; with `--pages`/`--figs`, PNG sheets of those pages to Read |
+| `check.py <subject> [--fix-layout]` | missing summaries/key files/PDFs/bank sections, PDFs or aux files inside `latex/`, exam vs solutions mismatches per part, questions that ask to draw without a drawing in their solution |
+| `bank.py stats\|move\|remove\|sort-patterns <bank.md> …` | entries per section; move entries by tag or regex (e.g. from "Out of scope" into a topic); remove a changed exam's entries; sort the Patterns tables by count |
+| `pages.py figsheet\|render <pdf> <prefix> [--pages …]` | PNG sheets of pages, to check crops and drawings |
+
 The user puts the topic PDFs (slides, lab handouts) loose in the subject directory or in a folder they name, and past exams in a subfolder (optionally with per-year subfolders, photos allowed). You convert everything to text and page images, ask which topics are on the exam and which language to write in, build a question bank, produce the LaTeX, and leave a `STUDY.md` that explains the whole folder.
 
 **If `STUDY.md` already exists in the subject directory, read it first**: it is the map of this subject (sources, scope, where each kind of information lives, known gaps). Do not ask the user to explain the structure again.
@@ -26,19 +36,19 @@ The user puts the topic PDFs (slides, lab handouts) loose in the subject directo
                              + index.txt (which pages have figures)
   <exams>/md/ <exams>/clean/ converted exams
   <exams>/pages/<exam>/      p-NN.png per exam page (scans, colour-marked answers)
-  _review.txt _changes.txt   written by prepare.sh
+  _review.txt _changes.txt   written by prepare.py
   question_bank.md           step 4
   latex/                     sources only (no PDFs, no aux files)
     summaries/<name>.tex     one per in-scope topic/lab (topic03.tex, lab02.tex…), each compiles alone
     summaries/<name>_key.md  compact key points of each, for writing the mega exam
-    mega_exam.tex            only the exam (+ formula sheet at the end)
-    mega_exam_solutions.tex  solutions, same numbering
+    mega_exam.tex            only the exam (+ formula sheet at the end); each part numbered from 1
+    mega_exam_solutions.tex  solutions, same parts and numbering
   pdf/                       compiled PDFs only, what the student opens
     summaries/<name>.pdf
     mega_exam.pdf  mega_exam_solutions.pdf
 ```
 
-**PDFs never go next to the sources.** Always compile from the `.tex` folder with `latexmk -outdir=<pdf dir> -auxdir=.`, so the PDF lands in `pdf/` (or `pdf/summaries/`) and the aux files stay with the `.tex` until `latexmk -c` (with the same two options) removes them. Relative paths inside the `.tex` (`\slidefig{../../pages/…}`) still resolve from the `.tex` folder. Create `pdf/summaries/` before spawning the summary agents.
+**PDFs never go next to the sources.** Compile with `build.py`: it puts the PDF of `latex/<dir>/x.tex` in `pdf/<dir>/x.pdf` (`latexmk -outdir=… -auxdir=.` underneath) and removes the aux files. Relative paths inside the `.tex` (`\slidefig{../../pages/…}`) still resolve from the `.tex` folder. Create `pdf/summaries/` before spawning the summary agents.
 
 `<topic>` in `pages/` is the source file name with every character outside `[A-Za-z0-9._-]` replaced by `_`, so LaTeX can use the path.
 
@@ -57,13 +67,13 @@ Never merge everything into one `.tex` with parts (exam / per topic / solutions)
 ## 2. Convert, dedup and render pages
 
 ```bash
-<skill_dir>/scripts/prepare.sh <subject_dir> <exams_dir> [topics_dir]
+python <skill_dir>/scripts/prepare.py <subject_dir> <exams_dir> [topics_dir]
 ```
 
-It installs markitdown (>=0.1) in a reusable venv at `~/.local/share/markitdown-venv` (with Python 3.14/3.13/3.12, since 3.15 lacks onnxruntime). It only converts or renders sources that are new or newer than their output, and lists conversions in `_changes.txt`.
+The first run creates the venv (`~/.local/share/markitdown-venv`, on Windows `%LOCALAPPDATA%\setup-study\venv`) with Python 3.12–3.14 (3.15 lacks onnxruntime). It only converts or renders sources that are new or newer than their output, lists conversions in `_changes.txt` and prints a short report (changes, files to read by hand).
 - `dedup/<topic>.txt`: no blank lines, bullets, page numbers, table separators or repeated lines, so the copies left by slide transitions disappear. A line `=== p N ===` marks where PDF page N starts (pages that only repeat earlier text have no marker), so the text tells you which page each thing is on.
 - `pages/<topic>/index.txt`: one line per page with its words, images and vector shapes, and `FIG` on the pages that have more images or drawing than the slide template, i.e. probably a diagram, table or figure. Its second line lists the FIG pages. Look at the page images of those pages (and of pages whose text looks garbled), not of every page: each image costs far more than the text of the same slide.
-- `pages/<topic>/p-NN.png` (80 dpi) and `<exams>/pages/<exam>/p-NN.png` (100 dpi): one image per PDF page, rendered with pdftoppm, ghostscript or mutool, whichever exists. Use these with the Read tool to look at pages: the Read tool cannot open PDFs when poppler is missing, but it always reads PNGs. Read only the pages you need.
+- `pages/<topic>/p-NN.png` (80 dpi) and `<exams>/pages/<exam>/p-NN.png` (100 dpi): one image per PDF page (rendered with pypdfium2). Use these with the Read tool to look at pages: the Read tool cannot always open PDFs, but it always reads PNGs. Read only the pages you need. `pages/<topic>/slides.pdf` is a link to the source (a copy on Windows without symlink rights).
 - `<exams>/clean/`: path flattened (`201415/teste01.pdf` → `201415_teste01.md`), without blank lines, name/student-number headers, runs of whitespace, or header lines that repeat in most exams.
 - `_review.txt`: photos and text-less (scanned) PDFs. Read their page images and transcribe what matters. Do not skip them.
 
@@ -100,9 +110,11 @@ Write `study.json`:
      "file": "dedup/Lab-00.txt", "pages": "pages/Lab-00", "title": "Lab 0: Wireshark basics", "in_scope": true}
   ],
   "books": "chapters/sections in scope, if the announcement lists them",
-  "exam": {"date": "2026-10-29 18:30", "format": "2 h, closed book, open questions", "language": "en"}
+  "exam": {"date": "2026-10-29 18:30", "format": "2 h, closed book, open questions", "language": "en"},
+  "code": {"platform": "Linux, gcc, POSIX threads", "note": "write code as in the exam, never platform workarounds"}
 }
 ```
+`code` is **optional**: add it only when the subject has code (programming, OS, networks…), with the platform the exam assumes if the slides or exams show it (or ask). When present, every code example and solution is written for that platform exactly as the exam expects, even if the machine you run on differs (e.g. Linux `sem_init` while working on macOS, which lacks it): compile it where you can, run it only if the platform matches (or in a container/VM if available), and say "compiled, not run" otherwise. Never replace the expected API by a workaround for your own machine. Subjects without code have no `code` field and none of this applies.
 `name` is the base name of the summary files (`latex/summaries/<name>.tex`, `<name>_key.md`, `pdf/summaries/<name>.pdf`); `id` is the section of the question bank and the tag in the mega exam. List the kinds in that order (topics, labs, problems).
 
 ## 4. Question bank (`question_bank.md`)
@@ -121,6 +133,8 @@ Extract every question from every clean exam (plus the transcribed scans and ima
 - Table: pattern → topics → years → number of appearances, sorted by frequency, weighting recent years more.
 ```
 
+After writing or changing the Patterns tables, run `python <skill_dir>/scripts/bank.py sort-patterns question_bank.md` instead of reordering them by hand (rows numbered `—`, such as "not in the slides", stay last).
+
 - Each entry starts with the `[source Qn]` tag, so a changed exam can have its entries replaced.
 - One line per (sub)question: a short paraphrase in `output_language`, the type, the key data/pattern, and the official answer if a solved version exists (`→ answer:`). Mark answers that are not official (`→ key (not official):`). Do not copy whole statements.
 - Solved versions (`…r`, `…sol`, `resolucao`…) are not separate exams: attach their answers to the unsolved question's tag.
@@ -138,14 +152,14 @@ Spawn one subagent per in-scope topic, **all in the same message** so they run i
 > - Start from the preamble {abs path to templates/preamble.tex}; set the header to "{subject} --- {kind word in output_language, capitalised} {n}" / "{exam date}" (e.g. "Lab 2", not "Topic 20"). The environments `key`, `sol`, `info`, the macros `\Q`, `\D`, `\slidefig` and `listings` are already defined there.
 > - {If kind is lab or problems: This is a lab/exercise handout, not lecture slides: the summary covers what it teaches and asks for: the tools and commands, the APIs, each task or exercise with the approach and the key code or steps to solve it, and the expected output. Mark solutions you work out yourself "(not in the handout)".}
 > - **Completeness over brevity.** This summary replaces the slides for studying: every slide's content must be in it, in slide order, explained (not just listed). Do not drop examples, code, tables, definitions or caveats from the slides to save space. There is no page limit: length follows the material (as a rough guide, one page per 4–6 content slides). Concise wording is welcome; omitting content is not.
-> - **Reuse the slides' own diagrams.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose (state diagrams, memory layouts, protocol exchanges, architecture pictures), include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}`. The page number is the `=== p N ===` marker before that content; find the crop from the page image. Check the crops once, after the summary compiles: `~/.local/share/markitdown-venv/bin/python {abs path to scripts/pages.py} figsheet {abs path}/pdf/summaries/{name}.pdf /tmp/{name}_figs` renders only the pages with figures, four per PNG, and prints which pages each sheet holds; Read the sheets, fix the bad crops, and re-check only the pages you changed. Redraw in TikZ only if the original is unreadable or a cleaner version is clearly better. Then explain the figure in the text.
+> - **Reuse the slides' own diagrams.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose (state diagrams, memory layouts, protocol exchanges, architecture pictures), include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}`. The page number is the `=== p N ===` marker before that content; find the crop from the page image. Check the crops once, after the summary compiles: `python {abs path to scripts/build.py} {name}.tex --figs` (or `--pages N,M` for TikZ drawings) prints PNG sheets of the pages with figures, four per PNG, and which pages each holds; Read the sheets, fix the bad crops, and re-check only the pages you changed. Redraw in TikZ only if the original is unreadable or a cleaner version is clearly better. Then explain the figure in the text.
 > - Structure: (1) title with the slide range covered; (2) content, slide by slide or grouped by the slides' own sections, with their figures; (3) formulas, definitions and APIs to memorise, with every variable, unit, prototype and return value as the slides give them; (4) worked examples for every kind of calculation or code the topic has (verify numbers with Python, compile code if you can); a trace or timeline is drawn with the preamble's `gantt` macros, a layout or diagram in TikZ, not described in prose; (5) typical mistakes and confusions, if the slides or the bank show any.
 > - Every fact must come from the slides; follow their conventions (units, notation). When you add something the slides do not say (from the bank answers or general knowledge), mark it "(not in the slides)". If something is unclear, say so instead of inventing.
-> - Write {abs path}/latex/summaries/{name}.tex and compile it from that folder with `latexmk -pdf -interaction=nonstopmode -silent -outdir=../../pdf/summaries -auxdir=. {name}.tex`: the PDF goes to {abs path}/pdf/summaries/{name}.pdf, never next to the `.tex`. The log is `{name}.log` in the `.tex` folder. Fix all errors and large overfull boxes, then `latexmk -c -outdir=../../pdf/summaries -auxdir=. {name}.tex </dev/null` (always with the file name: other agents compile in the same folder at the same time; without `</dev/null` it can hang waiting on stdin). If latexmk fails because its log vanished, run it again.
+> - Write {abs path}/latex/summaries/{name}.tex and compile it with `python {abs path to scripts/build.py} {abs path}/latex/summaries/{name}.tex`: the PDF goes to {abs path}/pdf/summaries/{name}.pdf, the aux files are removed, and it prints only errors (with source line), undefined references and overfull boxes over 10pt. Fix them all and rebuild. Compile only your own file: other agents compile in the same folder at the same time.{If the study.json has `code`: Code is written for {code.platform}, as the exam expects; compile it, and do not replace APIs by workarounds for the machine you run on.}
 > - Also write {abs path}/latex/summaries/{name}_key.md, starting with a `# {id} — {title}` line, in {output_language}, at most ~60 lines: the concepts, definitions, formulas, APIs, numeric conventions and calculation/code patterns of the topic, as compact bullets with the slide page for each (e.g. `- wait() blocks the parent until a child ends; returns its pid; status via WEXITSTATUS (p7)`). It is what the mega exam is written from, so include everything a question could be asked about, and nothing else (no prose, no examples).
 > - Reply with only: the path to the PDF, the page count, which slides you included as figures, and anything in the slides you could not interpret.
 
-When they finish, check that every in-scope `pdf/summaries/<name>.pdf` and `latex/summaries/<name>_key.md` exists, and that no PDF was left in `latex/summaries/` (move it if so). Rerun or fix the ones that failed. Keep the "could not interpret" notes: they go into `STUDY.md`.
+When they finish, run `python <skill_dir>/scripts/check.py <subject>`: it lists missing PDFs or key files and stray files in `latex/` (`--fix-layout` moves/deletes them). Rerun or fix the ones that failed. Keep the "could not interpret" notes: they go into `STUDY.md`.
 
 ## 6. Mega exam (main session)
 
@@ -153,17 +167,18 @@ Write it yourself, because it needs the whole picture. Read `question_bank.md` (
 
 `latex/mega_exam.tex`, using the same preamble (babel set to `output_language`; title page, instructions and formula sheet in `output_language`, questions in the real exam's language):
 - Title page with an `info` box: date and format of the real exam, scope (in-scope topics), where the questions come from (how many exams, which years, the patterns that repeat most), and how to use it.
-- The exam: `\Q{...}` questions covering **every** in-scope topic, each tagged with its ids, e.g. `\Q{Sliding window (T06)}`, `\Q{Capturing a TCP handshake (L02)}`. Follow the real exam's format (e.g. a multiple-choice part and an open part if recent exams have them). Put the most frequent patterns first, as variants of recurring past questions, and include questions on topics that are new this year. Make it longer than the real exam on purpose. Use the real exam's language.
+- The exam: `\Q{...}` questions covering **every** in-scope topic, each tagged with its ids, e.g. `\Q{Sliding window (T06)}`, `\Q{Capturing a TCP handshake (L02)}`. Follow the real exam's format (e.g. a multiple-choice part and an open part if recent exams have them). **Each part is numbered from 1** (`\setcounter{q}{0}` right after each part's `\section*`), in the exam and in the solutions, so a question is "Part II, 7". When the exam is extended later, new questions go **at the end of their part**, never in the middle: numbers the student already uses must not change. Put the most frequent patterns first, as variants of recurring past questions, and include questions on topics that are new this year. Make it longer than the real exam on purpose. Use the real exam's language.
 - At the end, a one-page formula sheet (`multicols`) if the subject has formulas or APIs to remember.
 
-`latex/mega_exam_solutions.tex`, in `output_language`: an answer key for any multiple-choice part, then one `sol` box per question with the same numbering. Show the reasoning, not just the result, and cite the source (slide, past exam). If the question says draw/trace/sketch (timeline, diagram, tree, layout), the solution starts with that drawing in TikZ (`gantt` macros for timelines) and then explains it. Verify every numerical calculation with Python and compile/run code answers when possible. Every fact must come from the slides; if the material is ambiguous, say so in the solution.
+`latex/mega_exam_solutions.tex`, in `output_language`: an answer key for any multiple-choice part, then one `sol` box per question with the same numbering. Show the reasoning, not just the result, and cite the source (slide, past exam). If the question says draw/trace/sketch (timeline, diagram, tree, layout), the solution starts with that drawing in TikZ (`gantt` macros for timelines) and then explains it. Verify every numerical calculation with Python and compile/run code answers when possible (with `code` in study.json: for that platform, see step 3). Every fact must come from the slides; if the material is ambiguous, say so in the solution.
 
 ## 7. Compile
 
 ```bash
-cd latex && latexmk -pdf -interaction=nonstopmode -silent -outdir=../pdf -auxdir=. mega_exam.tex mega_exam_solutions.tex
+python <skill_dir>/scripts/build.py latex/mega_exam.tex latex/mega_exam_solutions.tex
+python <skill_dir>/scripts/check.py <subject>
 ```
-The PDFs go to `pdf/`. Fix all errors. Check the `.log` (in `latex/`) for undefined references and large overfull boxes, render to PNG every solutions page that has a drawing and look at it (overlapping labels, bars at the wrong time, cut-off axes), then run `latexmk -c -outdir=../pdf -auxdir=. mega_exam.tex mega_exam_solutions.tex </dev/null` so `latex/` keeps only sources and `pdf/` only PDFs.
+The PDFs go to `pdf/`. Fix every error, undefined reference and overfull box `build.py` prints, and every problem `check.py` lists (question counts per part, titles that differ between exam and solutions, questions that ask to draw without a drawing). Then look at the drawings: `build.py latex/mega_exam_solutions.tex --pages <pages with drawings>` writes PNG sheets; Read them and fix overlapping labels, bars at the wrong time, cut-off axes.
 
 ## 8. `STUDY.md` (the map of the folder)
 
@@ -173,16 +188,21 @@ Write `<subject>/STUDY.md` in `output_language` from `templates/STUDY.md`, filli
 
 If `study.json` has topics without `kind`/`id` (made by an older version, where labs were numbered after the lectures as more topics), assign them as in step 3 and rename everything that uses the old numbers: summary files (`git mv` if it is a repo, else `mv`, and fix the `\lhead` and the title, e.g. "Topic 19" → "Lab 0"), the bank sections and every `[T19]`-style reference in the bank and its Patterns table, the mega exam tags, and `STUDY.md`. Recompile the renamed summaries.
 
-**Old layout (PDFs inside `latex/`):** if `latex/` contains PDFs (made by a version before 0.4.0), move them: `latex/summaries/*.pdf` → `pdf/summaries/`, `latex/*.pdf` → `pdf/`, keeping any other subfolder (e.g. `latex/old-exam/x.pdf` → `pdf/old-exam/x.pdf`). Delete leftover aux files in `latex/` (`.aux .log .fls .fdb_latexmk .out .toc`), and update the paths in `STUDY.md`. No recompiling is needed.
+**Old layout (PDFs inside `latex/`, before 0.4.0):** `python <skill_dir>/scripts/check.py <subject> --fix-layout` moves every PDF to the same path under `pdf/` and deletes aux files; then update the paths in `STUDY.md`. No recompiling is needed.
+
+**Old numbering (before 0.6.0, one sequence across parts):** keep it while the student is using that mock (they track their progress by number); switch to per-part numbering only when the mock is regenerated from scratch or the user agrees.
+
+**Old `prepare.sh`:** it is now `prepare.py`; update the regenerate command in `STUDY.md`.
 
 When `study.json` already exists:
-1. Read `STUDY.md`. Run `prepare.sh` again and read `_changes.txt`.
+1. Read `STUDY.md`. Run `prepare.py` again (its report says what changed) and `check.py`.
 2. A new topic file → add it to `study.json` and ask whether it is in scope (only about the new ones). If the user changes the scope, update `in_scope`. If they ask for another language, update `output_language` and regenerate all summaries, both exam files and `STUDY.md`.
-3. New or changed exams → extract only those into the bank. First remove the old entries with their `[source …]` tag, then update "Patterns".
-4. Regenerate a summary (subagent, step 5) only if its topic file changed, its bank section changed, it just entered the scope, or the user asks (e.g. after a skill update). Leave the others untouched. If a summary exists but its `<name>_key.md` does not (made by an older version), write only the key file from the summary `.tex`, with the same rules as in step 5.
-5. Regenerate the mega exam and its solutions if anything above changed. Otherwise leave them.
-6. Update `STUDY.md` whenever anything above changed.
-7. If `_changes.txt` is empty and the scope did not change, say there is nothing new and stop.
+3. **A topic entered the scope** → look in the bank's "Out of scope" for questions it now covers (past exams often asked about it before) and move them: `bank.py move question_bank.md --from "Out of scope" --to <id> --grep '<keywords>'` (or by tag). Add a row to Patterns if they form a pattern, then `bank.py sort-patterns`. A topic that left the scope: move its entries to "Out of scope" the same way.
+4. New or changed exams → `bank.py remove question_bank.md <source>` for each changed one, extract only those exams into the bank, update the counts in Patterns and run `bank.py sort-patterns`.
+5. Regenerate a summary (subagent, step 5) only if its topic file changed, its bank section changed, it just entered the scope, or the user asks (e.g. after a skill update). Leave the others untouched. If a summary exists but its `<name>_key.md` does not (made by an older version), write only the key file from the summary `.tex`, with the same rules as in step 5.
+6. If anything above changed, **extend** the mega exam and its solutions: new questions at the end of each part (never renumber), the answer key and the info box (scope, counts, patterns) updated, and a short dated note at the top of the solutions saying which numbers are new. Rewrite them from scratch only if the user asks.
+7. Run `build.py` and `check.py` on what you changed, and update `STUDY.md`.
+8. If `prepare.py` reported no changes and the scope did not change, say there is nothing new and stop.
 
 ## 10. Final report
 

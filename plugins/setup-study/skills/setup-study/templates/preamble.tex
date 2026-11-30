@@ -36,6 +36,7 @@
 \newtcolorbox{info}{colback=accent!6,colframe=accent,boxrule=0.6pt,arc=2pt,breakable}
 
 % Label used by \Q: "Question" (questions in the real exam language), "Pregunta", etc.
+% Mega exam: each part numbers from 1, so put \setcounter{q}{0} right after every part's \section*.
 \newcommand{\qname}{Question}
 \newcounter{q}
 \newcommand{\Q}[1]{\refstepcounter{q}\par\medskip\noindent{\large\bfseries\color{accent}\qname\ \theq\ --- #1}\par\nopagebreak\smallskip}
