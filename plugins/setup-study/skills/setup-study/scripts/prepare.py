@@ -6,17 +6,18 @@ Linux and Windows (no bash, no external PDF tools).
 Usage: python prepare.py <subject_dir> <exams_dir> [topics_dir]
   topics_dir: defaults to the loose PDF/PPTX/DOCX files in <subject_dir>.
 
-Output (inside <subject_dir>):
+Output: everything goes to the hidden work folder <subject_dir>/.study/
+(the inputs are never touched; see layout.py):
   md/<topic>.md         raw markitdown of each topic
   dedup/<topic>.txt     no blank lines, bullets, page numbers or repeated
                         lines, with "=== p N ===" before each PDF page
-  <exams_dir>/md/       raw markitdown of each exam (path flattened with _)
-  <exams_dir>/clean/    exams without blank lines, name/student-no. headers,
+  exams/md/             raw markitdown of each exam (path flattened with _)
+  exams/clean/          exams without blank lines, name/student-no. headers,
                         repeated whitespace or headers common to most exams
   pages/<topic>/        slides.pdf (link or copy of the source PDF), p-NN.png
                         (one image per page, 80 dpi) and index.txt (per page
                         words, images, shapes, FIG = probably a figure)
-  <exams_dir>/pages/<exam>/p-NN.png   every exam page (100 dpi)
+  exams/pages/<exam>/p-NN.png   every exam page (100 dpi)
   (<topic> in pages/ is the file name with every byte outside [A-Za-z0-9._-]
   replaced by _, so LaTeX can use the path)
   _review.txt           sources with no text (scans, photos) to read by hand
@@ -34,6 +35,7 @@ import _env  # noqa: E402
 
 _env.ensure()
 
+import layout  # noqa: E402
 import pages  # noqa: E402
 
 PAGES_PY = os.path.abspath(pages.__file__)
@@ -111,9 +113,14 @@ def words(path):
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    base = os.path.abspath(sys.argv[1])
+    subject = os.path.abspath(sys.argv[1])
     exams = os.path.abspath(sys.argv[2])
-    slides = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else base
+    slides = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else subject
+    if os.path.exists(os.path.join(subject, "study.json")) and \
+            not os.path.exists(os.path.join(layout.work_dir(subject), "study.json")):
+        sys.exit("old layout (study.json at the top): run migrate.py <subject> <exams_dir> first")
+    base = layout.make_work(subject)          # .study/
+    exams_out = os.path.join(base, "exams")   # .study/exams/
     review_path = os.path.join(base, "_review.txt")
     review = open(review_path, encoding="utf-8").read().splitlines() if os.path.exists(review_path) else []
     changes = []
@@ -161,7 +168,8 @@ def main():
 
     # --- Exams ----------------------------------------------------------------
     for d in ("md", "clean", "pages"):
-        os.makedirs(os.path.join(exams, d), exist_ok=True)
+        os.makedirs(os.path.join(exams_out, d), exist_ok=True)
+    # md/clean/pages inside the exams folder: outputs of versions before 0.7
     skip = {os.path.join(exams, d) for d in ("md", "clean", "pages")}
     found = []
     for root, dirs, files in os.walk(exams):
@@ -173,7 +181,7 @@ def main():
         n = os.path.splitext(rel.replace(os.sep, "_").replace("/", "_"))[0]
         low = rel.lower()
         if low.endswith(DOCS):
-            clean = os.path.join(exams, "clean", n + ".md")
+            clean = os.path.join(exams_out, "clean", n + ".md")
             s = status(clean, src)
             if s:
                 try:
@@ -181,15 +189,15 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     flag(f"FAILED exam: {src} ({type(e).__name__})")
                     continue
-                write(os.path.join(exams, "md", n + ".md"), text)
+                write(os.path.join(exams_out, "md", n + ".md"), text)
                 kept = [l for l in text.replace("​", "").split("\n")
                         if l.strip() and not HEADER.search(l.strip())]
                 write(clean, "\n".join(kept) + "\n")
                 changes.append(f"EXAM {s}: {clean}")
                 if words(clean) < 50:
-                    flag(f"NO TEXT exam ({words(clean)} words): {src} -> read {os.path.join(exams, 'pages', n)}")
+                    flag(f"NO TEXT exam ({words(clean)} words): {src} -> read {os.path.join(exams_out, 'pages', n)}")
             if low.endswith(".pdf"):
-                render_all(src, os.path.join(exams, "pages", n), 100)
+                render_all(src, os.path.join(exams_out, "pages", n), 100)
         elif low.endswith(IMAGES):
             line = f"IMAGE exam: {src}"
             if line not in review:
@@ -197,13 +205,13 @@ def main():
                 changes.append(f"EXAM new (image): {src}")
 
     # Collapse whitespace and drop headers repeated across exams (whole set).
-    pages.exams(os.path.join(exams, "clean"))
+    pages.exams(os.path.join(exams_out, "clean"))
 
     write(os.path.join(base, "_changes.txt"), "".join(c + "\n" for c in changes))
     write(review_path, "".join(r + "\n" for r in review))
 
     n_topics = len(os.listdir(os.path.join(base, "dedup")))
-    clean_dir = os.path.join(exams, "clean")
+    clean_dir = os.path.join(exams_out, "clean")
     n_exams = len([f for f in os.listdir(clean_dir) if f.endswith(".md")])
     print(f"== {n_topics} topic texts in dedup/, {n_exams} clean exams in {os.path.relpath(clean_dir, base)}/")
     print("== Changes in this run:" + ("" if changes else " none"))

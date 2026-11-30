@@ -41,18 +41,19 @@ my-subject/
 
 Open Claude Code in `my-subject/` and run `/setup-study` (or just ask it to prepare the exam). You can give the scope and the language up front, e.g. `/setup-study topics 1 to 6, in Spanish`.
 
-Output:
+What you get (everything else is hidden in `.study/`):
 
 ```
-STUDY.md                    map of the folder (read this first)
-study.json                  scope, language, exam info (edit freely)
-question_bank.md
-pdf/summaries/topicNN.pdf labNN.pdf     lectures and labs, each numbered on its own
-pdf/mega_exam.pdf
-pdf/mega_exam_solutions.pdf
-latex/                              LaTeX sources (.tex) and *_key.md key points, no PDFs
-md/ dedup/ exams/md/ exams/clean/   intermediate text
-pages/ exams/pages/                 one PNG per slide/exam page
+my-subject/
+  Lecture 1.pdf ...    your slides, untouched
+  exams/               your exams, untouched
+  pdf/
+    summaries/         topic01.pdf, topic02.pdf, lab01.pdf ...
+    mega_exam.pdf
+    mega_exam_solutions.pdf
+  .study/              hidden work folder: config (study.json), folder map
+                       (STUDY.md), question bank, converted text, page
+                       images, LaTeX sources. You never need to open it.
 ```
 
 Add more slides or exams later and run it again: it converts only the new files, moves old questions that the new topics now cover from "Out of scope" into them, and regenerates only the affected summaries; the mock exam is extended, not renumbered.
