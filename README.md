@@ -1,76 +1,121 @@
-# setup-study
+<p align="center">
+  <img src="assets/logo.svg" width="130" alt="setup-study logo: a stack of slides with a check mark">
+</p>
 
-A [Claude Code](https://claude.com/claude-code) skill that turns a subject's slides and past exams into study material:
+<h1 align="center">setup-study</h1>
 
-- **One LaTeX summary per topic** (PDF): the complete content of the slides, explained, with the slides' own diagrams cropped from the original PDF, formulas and APIs to memorise, and worked examples.
-- **A question bank** (`question_bank.md`): every past-exam question filed by topic, plus the patterns that repeat most.
-- **A mega mock exam** and a **separate solutions file** (PDF), covering every topic in scope, longer than the real exam on purpose.
-- **`STUDY.md`**: a map of the subject folder (sources, scope, where each kind of information lives, known gaps), so later sessions and agents can work on it without you explaining the structure again.
+<p align="center"><em>Drop in your slides and past exams. Get back a study kit.</em></p>
 
-It asks which topics are in scope and which language to write in, and on re-runs it only regenerates what changed.
+<p align="center">
+  <img src="https://img.shields.io/badge/Claude_Code-skill-1F4E79?style=flat-square" alt="Claude Code skill">
+  <img src="https://img.shields.io/badge/macOS_·_Linux_·_Windows-supported-1F4E79?style=flat-square" alt="macOS, Linux, Windows">
+  <img src="https://img.shields.io/badge/output-LaTeX_→_PDF-1F4E79?style=flat-square" alt="LaTeX to PDF">
+  <img src="https://img.shields.io/badge/license-MIT-1F4E79?style=flat-square" alt="MIT license">
+</p>
 
-## Requirements
+---
 
-- Claude Code (it runs Python scripts, spawns subagents and compiles LaTeX, so it does not work in the claude.ai web app).
-- A LaTeX distribution with `latexmk` and `pdflatex`: [MacTeX](https://tug.org/mactex/) on macOS, TeX Live on Linux or Windows, or MiKTeX (it needs `adjustbox`, `listings`, `tcolorbox` and TikZ, included in all of them).
-- Python 3.12–3.14. The scripts install [markitdown](https://github.com/microsoft/markitdown), pdfminer, pypdfium2 (page rendering, no poppler/ghostscript needed) and Pillow in their own venv (`~/.local/share/markitdown-venv`, on Windows `%LOCALAPPDATA%\setup-study\venv`). Python 3.15 does not work yet, because onnxruntime has no build for it.
-- macOS, Linux and Windows: every script is Python. `latexmk` needs Perl, which TeX Live includes; with MiKTeX install [Strawberry Perl](https://strawberryperl.com/). Tested on macOS.
+You have forty slide decks, a folder of old exams from the last ten years (half of them scanned), and two weeks. `setup-study` reads all of it and gives you:
 
-## Install
+- **one complete summary per lecture or lab**: every slide explained, the slides' own diagrams cropped in, formulas and APIs to memorise, worked examples checked with Python;
+- **a question bank**: every past-exam question filed under its topic, with the official answer when there is one, and a table of what comes up most;
+- **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
 
-As a plugin:
+<p align="center">
+  <img src="assets/demo.png" width="760" alt="A solution from the mock exam: a Round-Robin timeline drawn as a Gantt chart, the READY queue at each step, the end times, and a box of formulas to memorise">
+  <br><sub>A solution from a generated mock exam (example data).</sub>
+</p>
 
-```
-/plugin marketplace add <github-user>/setup-study
-/plugin install setup-study@setup-study
-```
+## What you see
 
-Or manually: copy `plugins/setup-study/skills/setup-study/` to `~/.claude/skills/setup-study/`.
-
-## Usage
-
-```
-my-subject/
-  Lecture 1.pdf
-  Lecture 2.pdf
-  ...
-  exams/              past exams; per-year subfolders and photos are fine
-    2019/midterm1.pdf
-    2018/exam_jan.pdf
-```
-
-Open Claude Code in `my-subject/` and run `/setup-study` (or just ask it to prepare the exam). You can give the scope and the language up front, e.g. `/setup-study topics 1 to 6, in Spanish`.
-
-What you get (everything else is hidden in `.study/`):
+Only what you need. Everything the skill works with is kept in a hidden folder.
 
 ```
 my-subject/
-  Lecture 1.pdf ...    your slides, untouched
-  exams/               your exams, untouched
+  Lecture 1.pdf  Lecture 2.pdf ...   your slides, untouched
+  exams/                             your past exams, untouched (year folders and photos are fine)
   pdf/
-    summaries/         topic01.pdf, topic02.pdf, lab01.pdf ...
+    summaries/                       topic01.pdf  topic02.pdf ...  lab01.pdf ...
     mega_exam.pdf
     mega_exam_solutions.pdf
-  .study/              hidden work folder: config (study.json), folder map
-                       (STUDY.md), question bank, converted text, page
-                       images, LaTeX sources. You never need to open it.
+  .study/                            hidden: config, question bank, converted text, page images, LaTeX
 ```
-
-Add more slides or exams later and run it again: it converts only the new files, moves old questions that the new topics now cover from "Out of scope" into them, and regenerates only the affected summaries; the mock exam is extended, not renumbered.
-
-For subjects with code, `study.json` can say which platform the exam assumes (`"code": {"platform": "Linux, gcc"}`), and all code is written for it. It is optional.
 
 ## How it works
 
-1. `scripts/prepare.py` converts every PDF/PPTX/DOCX with markitdown. For slides it removes the lines repeated by slide transitions (each line is kept only the first time it appears) and marks where each page starts. It also renders every slide and exam page to PNG and indexes which slides have diagrams or tables, so Claude looks only at the pages that need it (images cost far more tokens than text). Exam text is cleaned of repeated whitespace and common headers. Scanned PDFs and photos are listed in `_review.txt`, and Claude reads their page images.
-2. Claude asks which topics are in scope and which language to use, and saves the answers in `study.json`.
-3. It builds the question bank from the past exams, in parallel with subagents when there are many.
-4. It writes one summary per topic, with one subagent per topic running in parallel. Summaries aim for completeness (every slide's content, no page limit) and include the slides' own diagrams, cropped from the original PDF in vector quality. Each subagent also writes a compact key-points file.
-5. It writes the mega exam and its solutions itself from the question bank and the key-points files (numerical answers are checked with Python; questions that ask to draw get the drawing in TikZ), and compiles everything. Each part of the exam is numbered from 1, and later additions go at the end of their part, so the numbers you use never change.
+<p align="center">
+  <img src="assets/pipeline.svg" width="860" alt="Slides and past exams are converted to text and page images, then turned into a question bank and per-topic summaries, and finally into a mock exam with solutions in pdf/">
+</p>
 
-The mechanical work is done by scripts that print short reports instead of making Claude read files: `build.py` (compile into `pdf/`, show only errors and overfull boxes), `check.py` (missing files, exam vs solutions mismatches, drawings that are missing), `bank.py` (move or remove question-bank entries, sort the patterns).
-6. It writes `STUDY.md`, the map of the folder, including what could not be read.
+1. **Convert.** Every PDF/PPTX/DOCX becomes text. The repeated lines left by slide transitions are removed and each line keeps its page number. Every page is also saved as an image, and the slides that have diagrams are marked, so Claude looks only at the pages that need it. Scans and photos are flagged and read from their images.
+2. **Ask.** Which topics are on this exam, and which language to write in (technical terms stay as the course uses them).
+3. **Bank.** Every past question goes under its topic, with official answers attached. Answers marked only by circling are read from the page image. It also counts which patterns repeat most.
+4. **Summaries.** One subagent per topic, all in parallel. Each one covers every slide in order, with no page limit.
+5. **Mock exam.** The most frequent patterns come first, as variants of real past questions, plus the topics that are new this year. Calculations are checked in Python and code is compiled.
+6. **Map.** It writes `.study/STUDY.md`: what is where, and what could not be read. The next session starts from it.
+
+Add a lecture or an exam later and run it again: only the new files are converted, old questions that the new topic now covers move into it, and the mock exam is extended at the end of each part, so the question numbers you already use never change.
+
+## Install
+
+In Claude Code, as two separate prompts:
+
+```
+/plugin marketplace add pabloosabaterr/setup-study
+```
+```
+/plugin install setup-study@setup-study
+```
+
+Or copy `plugins/setup-study/skills/setup-study/` to `~/.claude/skills/setup-study/`.
+
+**You also need** a LaTeX distribution with `latexmk`: [MacTeX](https://tug.org/mactex/), TeX Live, or MiKTeX plus [Strawberry Perl](https://strawberryperl.com/) on Windows. You also need Python 3.12–3.14. The first run installs everything else in its own virtual environment.
+
+## Use
+
+Open Claude Code in the subject folder and run:
+
+```
+/setup-study
+```
+
+You can answer the questions up front:
+
+```
+/setup-study lectures 1 to 12 and labs 0 to 5, in Spanish
+```
+
+Or just ask in your own words: *"prepare the exam for Operating Systems"*, *"I added lectures 21 and 22"*.
+
+## Under the hood
+
+Claude does the reading and writing. The mechanical work is done by small Python scripts that print short reports, so tokens go to the material, not to logs:
+
+| Script | What it does |
+|---|---|
+| `prepare.py` | converts, dedups and renders pages; only touches what changed |
+| `build.py` | compiles a `.tex` into `pdf/` and prints only errors, broken references and overflowing lines |
+| `check.py` | finds missing summaries, exam/solution mismatches, and questions that ask for a drawing their solution lacks |
+| `bank.py` | moves, removes and counts question-bank entries; sorts the patterns table |
+| `migrate.py` | updates a folder made by an older version |
+
+## FAQ
+
+**Does it work for subjects without code?**
+Yes. Code rules only apply if `study.json` says the subject has code (`"code": {"platform": "Linux, gcc"}`). In that case every example is written for the platform the exam assumes, not for your laptop.
+
+**What if the slides and exams are in another language?**
+You choose the language of the summaries. The mock exam questions use the language of the real exam, and technical terms stay as the course uses them.
+
+**My old exams are scanned or photographed.**
+They are rendered to images and Claude reads them. Pages it could not read are listed in `STUDY.md`, so nothing is skipped without telling you.
+
+**Will it invent things?**
+Every fact must come from the slides. Anything added from past answers or general knowledge is marked *(not in the slides)*, and slide errors or ambiguities are flagged instead of being silently fixed.
+
+**Is my course material uploaded anywhere?**
+No. Everything stays in your folder. The only downloads are the Python packages on the first run.
 
 ## License
 
-MIT
+[MIT](LICENSE)

@@ -78,6 +78,8 @@ def main():
         topics = (cfg.get("topics_dir") or ".").rstrip("/")
         t = re.sub(rf"`{re.escape(ex)}/(md|clean|pages)", r"`exams/\1", t)
         t = t.replace("`pdf/", "`../pdf/")
+        t = t.replace("`clean/", "`exams/clean/")                 # exam tables wrote bare clean/...
+        t = re.sub(r"`pages/(\d{6}_)", r"`exams/pages/\1", t)    # ...and pages/<year>_<exam>/
         t = re.sub(rf"`{re.escape(ex)}/", f"`../{ex}/", t)
         if topics != ".":
             t = re.sub(rf"`{re.escape(topics)}/", f"`../{topics}/", t)
