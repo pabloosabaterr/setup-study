@@ -49,14 +49,14 @@ Ids: `T` = lectures/theory, `L` = labs, `P` = problem sets; each kind is numbere
 | What comes up most | `question_bank.md` → `## Patterns` |
 | Full statement of a past question | `{exams_dir}/clean/<exam>.md`, or `{exams_dir}/pages/<exam>/` for scans |
 | Answers marked by circles or colour | `{exams_dir}/pages/<exam>/p-NN.png` (the text lost the marks) |
-| A mock exam and its solutions | `pdf/mega_exam.pdf`, `pdf/mega_exam_solutions.pdf` (sources in `latex/`) |
+| A mock exam and its solutions | `pdf/mega_exam.pdf`, `pdf/mega_exam_solutions.pdf` (sources in `latex/`); each part numbered from 1, new questions appended at the end of their part |
 
 ## Generated files
 
-- `md/`, `dedup/`, `pages/`, `{exams_dir}/md/`, `{exams_dir}/clean/`, `{exams_dir}/pages/`: produced by `prepare.sh`. Do not edit them by hand; they are regenerated.
+- `md/`, `dedup/`, `pages/`, `{exams_dir}/md/`, `{exams_dir}/clean/`, `{exams_dir}/pages/`: produced by `python <skill_dir>/scripts/prepare.py <subject> {exams_dir} [topics_dir]`. Do not edit them by hand; they are regenerated.
 - `question_bank.md`: {N} questions in scope, {M} out of scope.
 - `latex/summaries/<name>_key.md`: written with each summary; the mega exam is written from these.
-- `latex/` holds only sources (`summaries/<name>.tex`, `mega_exam*.tex`); `pdf/` holds only the compiled PDFs (`pdf/summaries/<name>.pdf`, `pdf/mega_exam*.pdf`). Each `.tex` compiles on its own from its folder: `latexmk -pdf -outdir=../../pdf/summaries -auxdir=. topicNN.tex`, then `latexmk -c -outdir=../../pdf/summaries -auxdir=. topicNN.tex` (for the mega exam, `-outdir=../pdf`).
+- `latex/` holds only sources (`summaries/<name>.tex`, `mega_exam*.tex`); `pdf/` holds only the compiled PDFs (`pdf/summaries/<name>.pdf`, `pdf/mega_exam*.pdf`). Each `.tex` compiles on its own: `python <skill_dir>/scripts/build.py latex/summaries/topicNN.tex` (PDF to `pdf/`, aux files removed). `python <skill_dir>/scripts/check.py .` checks the whole folder.
 - `_review.txt`: sources with no text layer. `_changes.txt`: what the last run converted.
 
 To update after adding slides or exams, run `/setup-study` again in this folder. It only processes what changed.

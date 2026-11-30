@@ -11,11 +11,10 @@ It asks which topics are in scope and which language to write in, and on re-runs
 
 ## Requirements
 
-- Claude Code (it runs a shell script, spawns subagents and compiles LaTeX, so it does not work in the claude.ai web app).
-- A LaTeX distribution with `latexmk` and `pdflatex`: [MacTeX](https://tug.org/mactex/) on macOS, TeX Live on Linux (it needs the `adjustbox` and `listings` packages, included in both).
-- One PDF renderer, to turn slide and exam pages into images: poppler (`pdftoppm`), ghostscript (`gs`) or mupdf (`mutool`). On macOS, `brew install poppler` also lets Claude's Read tool open PDFs directly.
-- Python 3.12–3.14. The script installs [markitdown](https://github.com/microsoft/markitdown) in its own venv at `~/.local/share/markitdown-venv`. Python 3.15 does not work yet, because onnxruntime has no build for it.
-- Tested on macOS. Linux should work. Windows is not supported (the script is bash).
+- Claude Code (it runs Python scripts, spawns subagents and compiles LaTeX, so it does not work in the claude.ai web app).
+- A LaTeX distribution with `latexmk` and `pdflatex`: [MacTeX](https://tug.org/mactex/) on macOS, TeX Live on Linux or Windows, or MiKTeX (it needs `adjustbox`, `listings`, `tcolorbox` and TikZ, included in all of them).
+- Python 3.12–3.14. The scripts install [markitdown](https://github.com/microsoft/markitdown), pdfminer, pypdfium2 (page rendering, no poppler/ghostscript needed) and Pillow in their own venv (`~/.local/share/markitdown-venv`, on Windows `%LOCALAPPDATA%\setup-study\venv`). Python 3.15 does not work yet, because onnxruntime has no build for it.
+- macOS, Linux and Windows: every script is Python. `latexmk` needs Perl, which TeX Live includes; with MiKTeX install [Strawberry Perl](https://strawberryperl.com/). Tested on macOS.
 
 ## Install
 
@@ -56,15 +55,19 @@ md/ dedup/ exams/md/ exams/clean/   intermediate text
 pages/ exams/pages/                 one PNG per slide/exam page
 ```
 
-Add more slides or exams later and run it again: it converts only the new files, updates the bank, and regenerates only the affected summaries and the exam.
+Add more slides or exams later and run it again: it converts only the new files, moves old questions that the new topics now cover from "Out of scope" into them, and regenerates only the affected summaries; the mock exam is extended, not renumbered.
+
+For subjects with code, `study.json` can say which platform the exam assumes (`"code": {"platform": "Linux, gcc"}`), and all code is written for it. It is optional.
 
 ## How it works
 
-1. `scripts/prepare.sh` converts every PDF/PPTX/DOCX with markitdown. For slides it removes the lines repeated by slide transitions (each line is kept only the first time it appears) and marks where each page starts. It also renders every slide and exam page to PNG and indexes which slides have diagrams or tables, so Claude looks only at the pages that need it (images cost far more tokens than text). Exam text is cleaned of repeated whitespace and common headers. Scanned PDFs and photos are listed in `_review.txt`, and Claude reads their page images.
+1. `scripts/prepare.py` converts every PDF/PPTX/DOCX with markitdown. For slides it removes the lines repeated by slide transitions (each line is kept only the first time it appears) and marks where each page starts. It also renders every slide and exam page to PNG and indexes which slides have diagrams or tables, so Claude looks only at the pages that need it (images cost far more tokens than text). Exam text is cleaned of repeated whitespace and common headers. Scanned PDFs and photos are listed in `_review.txt`, and Claude reads their page images.
 2. Claude asks which topics are in scope and which language to use, and saves the answers in `study.json`.
 3. It builds the question bank from the past exams, in parallel with subagents when there are many.
 4. It writes one summary per topic, with one subagent per topic running in parallel. Summaries aim for completeness (every slide's content, no page limit) and include the slides' own diagrams, cropped from the original PDF in vector quality. Each subagent also writes a compact key-points file.
-5. It writes the mega exam and its solutions itself from the question bank and the key-points files (numerical answers are checked with Python), and compiles everything.
+5. It writes the mega exam and its solutions itself from the question bank and the key-points files (numerical answers are checked with Python; questions that ask to draw get the drawing in TikZ), and compiles everything. Each part of the exam is numbered from 1, and later additions go at the end of their part, so the numbers you use never change.
+
+The mechanical work is done by scripts that print short reports instead of making Claude read files: `build.py` (compile into `pdf/`, show only errors and overfull boxes), `check.py` (missing files, exam vs solutions mismatches, drawings that are missing), `bank.py` (move or remove question-bank entries, sort the patterns).
 6. It writes `STUDY.md`, the map of the folder, including what could not be read.
 
 ## License

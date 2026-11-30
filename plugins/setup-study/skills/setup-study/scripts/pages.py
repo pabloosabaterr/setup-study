@@ -1,5 +1,5 @@
-"""Page-level helpers for setup-study. Run with the markitdown venv's python
-(it has pdfminer.six and Pillow).
+"""Page-level helpers for setup-study. Run with any Python 3.10+: it switches
+to the setup-study venv by itself (see _env.py).
 
   pages.py dedup <raw.md> <out.txt>
       Slide text without what slide transitions repeat, with a marker
@@ -11,10 +11,14 @@
       has more images or drawing than the slide template, i.e. probably a
       diagram, table or figure worth looking at.
 
-  pages.py figsheet <compiled.pdf> <out_prefix> [dpi]
-      Renders only the pages that include figures and tiles them 2x2 into
-      <out_prefix>-1.png, -2.png..., labelled with the page number, so all
-      figures of a document can be checked with one or two Reads.
+  pages.py figsheet <compiled.pdf> <out_prefix> [dpi] [--pages 3,7-9]
+      Renders only the pages that include figures (or the pages given) and
+      tiles them 2x2 into <out_prefix>-1.png, -2.png..., labelled with the
+      page number, so all figures can be checked with one or two Reads.
+      TikZ drawings are not detected as figures: give their pages.
+
+  pages.py render <file.pdf> <out_prefix> [dpi] [--pages 3,7-9]
+      One PNG per page (all pages, or the pages given): <out_prefix>-NN.png.
 
   pages.py exams <clean_dir>
       Collapses runs of spaces/tabs inside lines (pdfminer separates words
@@ -115,11 +119,52 @@ def index(pdf, dst):
             figs.append(str(i))
         lines.append(f"p{i:02d} {s['words']} {s['img']} {s['shp']}" + ("  FIG" if fig else ""))
     lines.insert(1, f"# FIG pages: {' '.join(figs) or 'none'}")
-    with open(dst, "w") as f:
+    with open(dst, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
 
+def render_pages(pdf, dpi, pattern, pages=None):
+    """Render pages (1-based; all if None) to pattern.format(n). Uses
+    pypdfium2 (pip, works everywhere); falls back to external tools."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        pdfium = None
+    if pdfium is not None:
+        doc = pdfium.PdfDocument(pdf)
+        try:
+            for n in pages or range(1, len(doc) + 1):
+                doc[n - 1].render(scale=dpi / 72).to_pil().save(pattern.format(n))
+        finally:
+            doc.close()
+        return
+    for n in pages or range(1, len(page_stats(pdf)) + 1):
+        render(pdf, n, dpi, pattern.format(n))
+
+
+def parse_pages(spec):
+    out = []
+    for part in spec.split(","):
+        if "-" in part:
+            a, b = part.split("-")
+            out.extend(range(int(a), int(b) + 1))
+        elif part:
+            out.append(int(part))
+    return out
+
+
 def render(pdf, page, dpi, out):
+    """Render one page (1-based) to out (PNG)."""
+    try:
+        import pypdfium2 as pdfium
+        doc = pdfium.PdfDocument(pdf)
+        try:
+            doc[page - 1].render(scale=dpi / 72).to_pil().save(out)
+        finally:
+            doc.close()
+        return
+    except ImportError:
+        pass
     if shutil.which("pdftoppm"):
         cmd = ["pdftoppm", "-r", str(dpi), "-f", str(page), "-l", str(page), "-png", "-singlefile", pdf, out[:-4]]
     elif shutil.which("gs"):
@@ -128,16 +173,17 @@ def render(pdf, page, dpi, out):
     elif shutil.which("mutool"):
         cmd = ["mutool", "draw", "-q", "-r", str(dpi), "-o", out, pdf, str(page)]
     else:
-        sys.exit("no renderer: install poppler or ghostscript")
+        sys.exit("no renderer: pip install pypdfium2")
     subprocess.run(cmd, check=True)
 
 
-def figsheet(pdf, prefix, dpi=60):
+def figsheet(pdf, prefix, dpi=60, pages=None):
     from PIL import Image, ImageDraw
 
-    pages = [i for i, s in enumerate(page_stats(pdf), 1) if s["fig"] or s["img"]]
     if not pages:
-        print("no pages with figures")
+        pages = [i for i, s in enumerate(page_stats(pdf), 1) if s["fig"] or s["img"]]
+    if not pages:
+        print("no pages with figures (TikZ drawings are not detected: use --pages)")
         return
     with tempfile.TemporaryDirectory() as tmp:
         imgs = []
@@ -182,14 +228,29 @@ def exams(clean_dir):
         print(f"exams: removed {len(common)} header lines common to the exams")
 
 
+def _args(argv):
+    """Split off --pages SPEC; return (positional, pages or None)."""
+    if "--pages" in argv:
+        k = argv.index("--pages")
+        return argv[:k] + argv[k + 2:], parse_pages(argv[k + 1])
+    return argv, None
+
+
 if __name__ == "__main__":
-    cmd, args = sys.argv[1], sys.argv[2:]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _env
+    _env.ensure()
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    cmd, (args, pages) = sys.argv[1], _args(sys.argv[2:])
     if cmd == "dedup":
         dedup(*args)
     elif cmd == "index":
         index(*args)
     elif cmd == "figsheet":
-        figsheet(args[0], args[1], int(args[2]) if len(args) > 2 else 60)
+        figsheet(args[0], args[1], int(args[2]) if len(args) > 2 else 60, pages)
+    elif cmd == "render":
+        render_pages(args[0], int(args[2]) if len(args) > 2 else 80, args[1] + "-{:02d}.png", pages)
     elif cmd == "exams":
         exams(*args)
     else:
