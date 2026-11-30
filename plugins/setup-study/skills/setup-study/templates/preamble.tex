@@ -13,7 +13,7 @@
 \usepackage[export]{adjustbox}
 \usepackage{listings}
 \usepackage{tikz}
-\usetikzlibrary{positioning}
+\usetikzlibrary{positioning,fit,decorations.pathreplacing}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usepackage[most]{tcolorbox}
@@ -54,6 +54,33 @@
 \newcommand{\slidefig}[5][.8\linewidth]{\par\begin{center}
   \adjincludegraphics[page=#3,trim=#4,clip,width=#1,max height=.45\textheight,keepaspectratio]{#2}\\[-2pt]
   {\footnotesize\itshape #5}\end{center}}
+
+% Timelines / Gantt charts (scheduling traces, disk or I/O timelines), drawn with TikZ.
+%   \begin{gantt}            % optional [tikz options], e.g. [x=.3cm] to squeeze
+%     \gaxis{2}{32}{4}                        FIRST: time axis + grid under 2 rows, up to 32, tick every 4
+%     \grow{0}{A} \grow{1}{B}                 row labels (row 0 at the top)
+%     \gcpu{0}{0}{4}{A}                       busy bar on row 0 from t=0 to t=4, with a label
+%     \gcpu[orange!30]{1}{4}{7}{}             same, other colour, no label
+%     \gio{1}{7}{12}                          hatched bar: I/O or blocked
+%     \gwait{1}{12}{14}                       dotted line: READY, waiting for the CPU
+%     \gmark{0}{20}{end}                      red end mark on row 0 at t=20, text to its right
+%   \end{gantt}
+% One time unit is \gu wide (default .4cm); set \setlength{\gu}{..} before a long chart.
+% Rows can be processes (A, B, C) or queues/CPUs (Q2, Q1, CPU0) with the process as the bar label.
+% Other drawings (layouts, queues, trees, state diagrams): plain TikZ with positioning.
+\usetikzlibrary{patterns}
+\newlength{\gu}\setlength{\gu}{.4cm}
+\newenvironment{gantt}[1][]{\par\begin{center}\begin{tikzpicture}[x=\gu,y=-.6cm,#1]}{\end{tikzpicture}\end{center}}
+\newcommand{\grow}[2]{\node[anchor=east,font=\small] at (-.3,#1+.5) {#2};}
+\newcommand{\gcpu}[5][accent!22]{\draw[fill=#1,draw=accent] (#3,#2+.12) rectangle (#4,#2+.88);
+  \node[font=\scriptsize] at ({(#3+#4)/2},#2+.5) {#5};}
+\newcommand{\gio}[3]{\draw[pattern=north east lines,pattern color=black!45,draw=black!45] (#2,#1+.3) rectangle (#3,#1+.7);}
+\newcommand{\gwait}[3]{\draw[dotted,thick,black!55] (#2,#1+.5)--(#3,#1+.5);}
+\newcommand{\gmark}[3]{\draw[red!70!black,thick] (#2,#1+.05)--(#2,#1+.95);
+  \node[font=\scriptsize,red!70!black,right,inner sep=1.5pt] at (#2,#1+.5) {#3};}
+\newcommand{\gaxis}[3]{\draw[->] (0,#1+.15)--(#2+1,#1+.15) node[right,font=\scriptsize]{$t$};
+  \foreach \t in {0,#3,...,#2} {\draw (\t,#1+.15)--(\t,#1+.3) node[below,font=\scriptsize,inner sep=1pt]{\t};
+  \draw[black!12] (\t,0)--(\t,#1+.15);}}
 
 \setlist[enumerate]{itemsep=2pt,topsep=3pt}
 \setlist[itemize]{itemsep=1pt,topsep=2pt}
