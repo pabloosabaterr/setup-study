@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="190" viewBox="0 0 880 190" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8A8F98"/></marker></defs>
+  <g font-size="13" fill="#FFFFFF" text-anchor="middle">
+    <rect x="10" y="20" width="140" height="62" rx="10" fill="#5B82A8"/>
+    <text x="80" y="47" font-weight="700">Your slides</text><text x="80" y="66">PDF · PPTX · DOCX</text>
+    <rect x="10" y="108" width="140" height="62" rx="10" fill="#5B82A8"/>
+    <text x="80" y="135" font-weight="700">Past exams</text><text x="80" y="154">PDF · scans · photos</text>
+    <rect x="200" y="64" width="140" height="62" rx="10" fill="#1F4E79"/>
+    <text x="270" y="91" font-weight="700">Convert</text><text x="270" y="110">text + page images</text>
+    <rect x="380" y="20" width="150" height="62" rx="10" fill="#1F4E79"/>
+    <text x="455" y="47" font-weight="700">Question bank</text><text x="455" y="66">by topic + patterns</text>
+    <rect x="380" y="108" width="150" height="62" rx="10" fill="#1F4E79"/>
+    <text x="455" y="135" font-weight="700">Summaries</text><text x="455" y="154">one agent per topic</text>
+    <rect x="570" y="64" width="140" height="62" rx="10" fill="#1F4E79"/>
+    <text x="640" y="91" font-weight="700">Mock exam</text><text x="640" y="110">+ worked solutions</text>
+    <rect x="750" y="64" width="120" height="62" rx="10" fill="#3C7A3C"/>
+    <text x="810" y="91" font-weight="700">pdf/</text><text x="810" y="110">ready to study</text>
+  </g>
+  <g stroke="#8A8F98" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M150 51 C175 51 175 85 196 88"/><path d="M150 139 C175 139 175 105 196 102"/>
+    <path d="M340 88 C360 88 360 51 376 51"/><path d="M340 102 C360 102 360 139 376 139"/>
+    <path d="M530 51 C550 51 550 85 566 88"/><path d="M530 139 C550 139 550 105 566 102"/>
+    <path d="M710 95 L746 95"/>
+  </g>
+</svg>
