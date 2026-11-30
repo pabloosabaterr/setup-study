@@ -22,9 +22,9 @@ Ids: `T` = lectures/theory, `L` = labs, `P` = problem sets; each kind is numbere
 
 | Id | Title | In scope | Source | Text | Page images | Summary |
 |----|-------|----------|--------|------|-------------|---------|
-| T01 | {title} | yes | `{topics_dir}/{file}.pdf` | `dedup/{file}.txt` (raw: `md/{file}.md`) | `pages/{safe}/` | `latex/summaries/topic01.pdf` |
+| T01 | {title} | yes | `{topics_dir}/{file}.pdf` | `dedup/{file}.txt` (raw: `md/{file}.md`) | `pages/{safe}/` | `pdf/summaries/topic01.pdf` |
 | T13 | {title} | partial: slides 1–8 | … | `dedup/{file}_partial.txt` | … | … |
-| L00 | {title} | yes | `{topics_dir}/Lab-00.pdf` | `dedup/Lab-00.txt` | `pages/Lab-00/` | `latex/summaries/lab00.pdf` |
+| L00 | {title} | yes | `{topics_dir}/Lab-00.pdf` | `dedup/Lab-00.txt` | `pages/Lab-00/` | `pdf/summaries/lab00.pdf` |
 
 ## Past exams
 
@@ -40,7 +40,7 @@ Ids: `T` = lectures/theory, `L` = labs, `P` = problem sets; each kind is numbere
 | You need… | Look in |
 |-----------|---------|
 | Scope, language, exam data, topic list | `study.json` |
-| What a topic or lab covers, explained | `latex/summaries/topicNN.pdf`, `labNN.pdf` (`.tex` next to it) |
+| What a topic or lab covers, explained | `pdf/summaries/topicNN.pdf`, `labNN.pdf` (source: `latex/summaries/<name>.tex`) |
 | The key points of each, compact | `latex/summaries/topicNN_key.md`, `labNN_key.md` |
 | The exact wording of the slides | `dedup/<topic>.txt` (`=== p N ===` marks PDF page N); `md/<topic>.md` if dedup removed something |
 | Which slides have diagrams, tables, figures | `pages/<topic>/index.txt` (pages marked FIG) |
@@ -49,14 +49,14 @@ Ids: `T` = lectures/theory, `L` = labs, `P` = problem sets; each kind is numbere
 | What comes up most | `question_bank.md` → `## Patterns` |
 | Full statement of a past question | `{exams_dir}/clean/<exam>.md`, or `{exams_dir}/pages/<exam>/` for scans |
 | Answers marked by circles or colour | `{exams_dir}/pages/<exam>/p-NN.png` (the text lost the marks) |
-| A mock exam and its solutions | `latex/mega_exam.pdf`, `latex/mega_exam_solutions.pdf` |
+| A mock exam and its solutions | `pdf/mega_exam.pdf`, `pdf/mega_exam_solutions.pdf` (sources in `latex/`) |
 
 ## Generated files
 
 - `md/`, `dedup/`, `pages/`, `{exams_dir}/md/`, `{exams_dir}/clean/`, `{exams_dir}/pages/`: produced by `prepare.sh`. Do not edit them by hand; they are regenerated.
 - `question_bank.md`: {N} questions in scope, {M} out of scope.
 - `latex/summaries/<name>_key.md`: written with each summary; the mega exam is written from these.
-- `latex/summaries/topicNN.tex/.pdf`, `labNN.tex/.pdf`, `latex/mega_exam*.tex/.pdf`: the study material. Each `.tex` compiles on its own (`latexmk -pdf topicNN.tex`, then `latexmk -c topicNN.tex`).
+- `latex/` holds only sources (`summaries/<name>.tex`, `mega_exam*.tex`); `pdf/` holds only the compiled PDFs (`pdf/summaries/<name>.pdf`, `pdf/mega_exam*.pdf`). Each `.tex` compiles on its own from its folder: `latexmk -pdf -outdir=../../pdf/summaries -auxdir=. topicNN.tex`, then `latexmk -c -outdir=../../pdf/summaries -auxdir=. topicNN.tex` (for the mega exam, `-outdir=../pdf`).
 - `_review.txt`: sources with no text layer. `_changes.txt`: what the last run converted.
 
 To update after adding slides or exams, run `/setup-study` again in this folder. It only processes what changed.

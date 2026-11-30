@@ -48,10 +48,10 @@ Output:
 STUDY.md                    map of the folder (read this first)
 study.json                  scope, language, exam info (edit freely)
 question_bank.md
-latex/summaries/topicNN.pdf labNN.pdf   lectures and labs, each numbered on its own
-latex/summaries/*_key.md            compact key points, used to write the mega exam
-latex/mega_exam.pdf
-latex/mega_exam_solutions.pdf
+pdf/summaries/topicNN.pdf labNN.pdf     lectures and labs, each numbered on its own
+pdf/mega_exam.pdf
+pdf/mega_exam_solutions.pdf
+latex/                              LaTeX sources (.tex) and *_key.md key points, no PDFs
 md/ dedup/ exams/md/ exams/clean/   intermediate text
 pages/ exams/pages/                 one PNG per slide/exam page
 ```
