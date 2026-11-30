@@ -1,36 +1,17 @@
-"""Page-level helpers for setup-study. Run with any Python 3.10+: it switches
-to the setup-study venv by itself (see _env.py).
-
-  pages.py dedup <raw.md> <out.txt>
-      Slide text without what slide transitions repeat, with a marker
-      "=== p N ===" before the first new line of each PDF page, so the text
-      says which page each thing comes from.
-
-  pages.py index <slides.pdf> <out.txt>
-      One line per page: words, images, vector shapes, and FIG when the page
-      has more images or drawing than the slide template, i.e. probably a
-      diagram, table or figure worth looking at.
+"""Page-level helpers for setup-study: used as functions by prepare.py
+(dedup, index, render_pages, exams); figsheet is also run from the command
+line by build.py. Started with any Python 3.10+, it switches to the
+setup-study venv by itself (see _env.py).
 
   pages.py figsheet <compiled.pdf> <out_prefix> [dpi] [--pages 3,7-9]
       Renders only the pages that include figures (or the pages given) and
       tiles them 2x2 into <out_prefix>-1.png, -2.png..., labelled with the
       page number, so all figures can be checked with one or two Reads.
       TikZ drawings are not detected as figures: give their pages.
-
-  pages.py render <file.pdf> <out_prefix> [dpi] [--pages 3,7-9]
-      One PNG per page (all pages, or the pages given): <out_prefix>-NN.png.
-
-  pages.py exams <clean_dir>
-      Collapses runs of spaces/tabs inside lines (pdfminer separates words
-      with tab+spaces in some exams) and removes the header lines (first 15
-      lines) that appear in at least 3 exams and half of them: instructions,
-      course name... Idempotent: run it over all exams every time.
 """
 import os
 import re
-import shutil
 import statistics
-import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -124,22 +105,15 @@ def index(pdf, dst):
 
 
 def render_pages(pdf, dpi, pattern, pages=None):
-    """Render pages (1-based; all if None) to pattern.format(n). Uses
-    pypdfium2 (pip, works everywhere); falls back to external tools."""
+    """Render pages (1-based; all if None) to pattern.format(n) with pypdfium2
+    (always installed by _env.py)."""
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(pdf)
     try:
-        import pypdfium2 as pdfium
-    except ImportError:
-        pdfium = None
-    if pdfium is not None:
-        doc = pdfium.PdfDocument(pdf)
-        try:
-            for n in pages or range(1, len(doc) + 1):
-                doc[n - 1].render(scale=dpi / 72).to_pil().save(pattern.format(n))
-        finally:
-            doc.close()
-        return
-    for n in pages or range(1, len(page_stats(pdf)) + 1):
-        render(pdf, n, dpi, pattern.format(n))
+        for n in pages or range(1, len(doc) + 1):
+            doc[n - 1].render(scale=dpi / 72).to_pil().save(pattern.format(n))
+    finally:
+        doc.close()
 
 
 def parse_pages(spec):
@@ -153,30 +127,6 @@ def parse_pages(spec):
     return out
 
 
-def render(pdf, page, dpi, out):
-    """Render one page (1-based) to out (PNG)."""
-    try:
-        import pypdfium2 as pdfium
-        doc = pdfium.PdfDocument(pdf)
-        try:
-            doc[page - 1].render(scale=dpi / 72).to_pil().save(out)
-        finally:
-            doc.close()
-        return
-    except ImportError:
-        pass
-    if shutil.which("pdftoppm"):
-        cmd = ["pdftoppm", "-r", str(dpi), "-f", str(page), "-l", str(page), "-png", "-singlefile", pdf, out[:-4]]
-    elif shutil.which("gs"):
-        cmd = ["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=png16m", f"-r{dpi}",
-               f"-dFirstPage={page}", f"-dLastPage={page}", f"-sOutputFile={out}", pdf]
-    elif shutil.which("mutool"):
-        cmd = ["mutool", "draw", "-q", "-r", str(dpi), "-o", out, pdf, str(page)]
-    else:
-        sys.exit("no renderer: pip install pypdfium2")
-    subprocess.run(cmd, check=True)
-
-
 def figsheet(pdf, prefix, dpi=60, pages=None):
     from PIL import Image, ImageDraw
 
@@ -187,10 +137,9 @@ def figsheet(pdf, prefix, dpi=60, pages=None):
         return
     with tempfile.TemporaryDirectory() as tmp:
         imgs = []
+        render_pages(pdf, dpi, os.path.join(tmp, "{}.png"), pages)
         for p in pages:
-            out = os.path.join(tmp, f"{p}.png")
-            render(pdf, p, dpi, out)
-            imgs.append((p, Image.open(out).convert("RGB")))
+            imgs.append((p, Image.open(os.path.join(tmp, f"{p}.png")).convert("RGB")))
         w = max(im.width for _, im in imgs)
         h = max(im.height for _, im in imgs)
         for k in range(0, len(imgs), 4):
@@ -243,15 +192,6 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     cmd, (args, pages) = sys.argv[1], _args(sys.argv[2:])
-    if cmd == "dedup":
-        dedup(*args)
-    elif cmd == "index":
-        index(*args)
-    elif cmd == "figsheet":
-        figsheet(args[0], args[1], int(args[2]) if len(args) > 2 else 60, pages)
-    elif cmd == "render":
-        render_pages(args[0], int(args[2]) if len(args) > 2 else 80, args[1] + "-{:02d}.png", pages)
-    elif cmd == "exams":
-        exams(*args)
-    else:
+    if cmd != "figsheet" or len(args) < 2:
         sys.exit(__doc__)
+    figsheet(args[0], args[1], int(args[2]) if len(args) > 2 else 60, pages)

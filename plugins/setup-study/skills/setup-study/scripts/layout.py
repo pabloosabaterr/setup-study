@@ -25,14 +25,6 @@ def pdf_dir(subject):
     return os.path.join(os.path.abspath(subject), "pdf")
 
 
-def subject_of(path):
-    """Subject folder of any path inside it (the parent of .study), or None."""
-    parts = os.path.abspath(path).split(os.sep)
-    if WORK in parts:
-        return os.sep.join(parts[:len(parts) - 1 - parts[::-1].index(WORK)])
-    return None
-
-
 def make_work(subject):
     """Create .study/ and hide it on Windows (dot folders are already hidden
     on macOS and Linux)."""

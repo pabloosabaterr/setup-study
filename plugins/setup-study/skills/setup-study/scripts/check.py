@@ -2,16 +2,15 @@
 (nothing to read by hand). Run it after the summaries, after the mega exam
 and at the start of a re-run.
 
-Usage: python check.py <subject_dir> [--fix-layout]
+Usage: python check.py <subject_dir>
 
 Paths: config, bank and sources in <subject>/.study/, PDFs in <subject>/pdf/.
 Checks:
-- the folder uses the .study/ layout (else: run migrate.py);
 - every in-scope topic in study.json has latex/summaries/<name>.tex,
   <name>_key.md and pdf/summaries/<name>.pdf, and the PDF is not older than
   the .tex; every in-scope id has a "## <id>" section in question_bank.md;
-- .study/latex/ holds only sources (no PDFs, no aux files); --fix-layout
-  moves PDFs to the same path under pdf/ and deletes aux files;
+- .study/latex/ holds only sources (no PDFs, no aux files: compile with
+  build.py, not latexmk by hand);
 - mega exam vs solutions, part by part: same number of questions, same
   titles in the open parts, one key item per multiple-choice question, and
   numbering restarting at 1 in every part (\\setcounter{q}{0});
@@ -21,7 +20,6 @@ Checks:
 import json
 import os
 import re
-import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -59,31 +57,13 @@ def questions(text):
             for k, m in enumerate(ms)]
 
 
-def check_layout(base, fix):
-    subject = os.path.dirname(base)
-    old = [x for x in ("study.json", "question_bank.md", "STUDY.md", "latex", "dedup", "md", "pages")
-           if os.path.exists(os.path.join(subject, x))]
-    if old:
-        warn(f"old layout ({', '.join(old)} at the top): run migrate.py <subject> <exams_dir>")
-    latex = os.path.join(base, "latex")
-    if not os.path.isdir(latex):
-        return
-    for root, _, files in os.walk(latex):
+def check_layout(base):
+    """PDFs or aux files in latex/: someone compiled without build.py."""
+    for root, _, files in os.walk(os.path.join(base, "latex")):
         for f in files:
-            p = os.path.join(root, f)
-            if f.lower().endswith(".pdf"):
-                dst = os.path.join(subject, "pdf", os.path.relpath(p, latex))
-                if fix:
-                    os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    shutil.move(p, dst)
-                    print(f"moved {os.path.relpath(p, subject)} -> {os.path.relpath(dst, subject)}")
-                else:
-                    warn(f"PDF inside latex/: {os.path.relpath(p, base)} (run with --fix-layout)")
-            elif f.endswith(AUX) or f == ".DS_Store":
-                if fix:
-                    os.remove(p)
-                else:
-                    warn(f"aux file in latex/: {os.path.relpath(p, base)} (run with --fix-layout)")
+            if f.lower().endswith(".pdf") or f.endswith(AUX):
+                rel = os.path.relpath(os.path.join(root, f), base)
+                warn(f"{rel} inside latex/: delete it and compile with build.py")
 
 
 def check_topics(base):
@@ -155,7 +135,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     base = layout.work_dir(sys.argv[1])   # .study/
-    check_layout(base, "--fix-layout" in sys.argv)
+    check_layout(base)
     check_topics(base)
     check_exam(base)
     if problems:

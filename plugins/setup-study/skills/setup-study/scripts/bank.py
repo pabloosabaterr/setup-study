@@ -17,7 +17,7 @@ are the "- [tag] ..." lines. Subsections ("### ") belong to their section.
       Remove every entry whose tag starts with <source> (an exam that
       changed: re-extract it afterwards).
 
-  python bank.py sort-patterns <bank.md> [--no-renumber]
+  python bank.py sort-patterns <bank.md>
       Sort every table under "## Patterns" by its count column (the last
       numeric one, "~12" counts as 12), highest first, and renumber the
       first column if it is "#". Rows whose first cell is "—" (notes) stay last.
@@ -132,7 +132,7 @@ def count_of(row):
     return -1
 
 
-def sort_patterns(path, renumber=True):
+def sort_patterns(path):
     lines = load(path)
     rng = find(lines, "Patterns")
     if rng is None:
@@ -150,7 +150,7 @@ def sort_patterns(path, renumber=True):
             note = [r for r in body if r.strip("| ").split("|")[0].strip() in ("—", "-", "–")]
             rows = sorted([r for r in body if r not in note], key=count_of, reverse=True)
             first = lines[head].strip("|").split("|")[0].strip()
-            if renumber and first == "#":
+            if first == "#":
                 rows = ["| " + str(k + 1) + " |" + r.strip().strip("|").split("|", 1)[1] + "|"
                         for k, r in enumerate(rows)]
             lines[head + 2:j] = rows + note
@@ -184,7 +184,7 @@ def main():
     elif cmd == "remove":
         remove(path, rest)
     elif cmd == "sort-patterns":
-        sort_patterns(path, "--no-renumber" not in rest)
+        sort_patterns(path)
     else:
         sys.exit(__doc__)
 
