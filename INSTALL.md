@@ -29,7 +29,7 @@ Everything else (markitdown, pdfminer, pypdfium2, Pillow) is installed by the sc
 
 ## 3. Check it works
 
-In a subject folder with a few slide PDFs and an `exams/` folder, run `/setup-study check`. It converts nothing; it reports what it would do. Then run `/setup-study`.
+In a subject folder with a few slide PDFs and an `exams/` folder, run `/setup-study check`. It creates the venv, converts the files and reports what is pending, without writing summaries or exams. Then run `/setup-study`.
 
 ## Known problems
 
@@ -40,7 +40,6 @@ In a subject folder with a few slide PDFs and an `exams/` folder, run `/setup-st
 | latexmk fails at once on Windows with MiKTeX | latexmk is a Perl script: install Strawberry Perl, or use TeX Live, which includes Perl. |
 | `! LaTeX Error: File 'tcolorbox.sty' not found` (or `adjustbox`, `pgfplots`) | Minimal LaTeX install. MiKTeX installs missing packages on the fly if allowed; on Linux install `texlive-latex-extra` and `texlive-pictures`. |
 | First run is slow | It is creating the venv and downloading packages (once). |
-| `old layout (study.json at the top)` | The folder was made by a version before 0.7. Run `/setup-study` and it migrates it, or `python <skill>/scripts/migrate.py <subject> <exams>`. |
 
 ## Uninstall
 

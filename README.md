@@ -91,7 +91,7 @@ You can answer the questions up front:
 
 Or just ask in your own words: *"prepare the exam for Operating Systems"*, *"I added lectures 21 and 22"*.
 
-To see what is pending without changing anything (new slides or exams, missing PDFs, solutions without their drawing):
+To see what is pending before the expensive part (new slides or exams, missing PDFs, solutions without their drawing). It only converts new files and reports; it writes no summaries or exams:
 
 ```
 /setup-study check
@@ -107,7 +107,6 @@ Claude does the reading and writing. The mechanical work is done by small Python
 | `build.py` | compiles a `.tex` into `pdf/` and prints only errors, broken references and overflowing lines |
 | `check.py` | finds missing summaries, exam/solution mismatches, and questions that ask for a drawing their solution lacks |
 | `bank.py` | moves, removes and counts question-bank entries; sorts the patterns table |
-| `migrate.py` | updates a folder made by an older version |
 
 ## FAQ
 

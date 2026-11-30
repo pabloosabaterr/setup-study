@@ -2,12 +2,12 @@
 to read the .log. Works on macOS, Linux and Windows (latexmk needs Perl:
 included in TeX Live; with MiKTeX install Strawberry Perl).
 
-Usage: python build.py <file.tex> [<file.tex> ...] [--figs | --pages 3,7-9] [--keep]
+Usage: python build.py <file.tex> [<file.tex> ...] [--figs | --pages 3,7-9]
 
 - A .tex under <subject>/.study/latex/<dir>/ is compiled into
   <subject>/pdf/<dir>/ (PDFs never go next to the sources); anywhere else,
   next to the .tex.
-- Afterwards the aux files are removed (latexmk -c), unless --keep.
+- Afterwards the aux files are removed (latexmk -c).
 - Report per file: OK/FAILED, pages, errors with their source line,
   undefined references/citations, overfull boxes over 10pt with their lines.
 - --figs: also write PNG sheets (2x2) of the pages with included figures;
@@ -27,15 +27,13 @@ OUTPUT = re.compile(r"Output written on .*\((\d+) pages?")
 
 
 def outdir_for(tex):
-    """<subject>/.study/latex/<dir>/x.tex -> <subject>/pdf/<dir>/ (also the
-    pre-0.7 layout <subject>/latex/<dir>/ -> <subject>/pdf/<dir>/)."""
+    """<subject>/.study/latex/<dir>/x.tex -> <subject>/pdf/<dir>/."""
     d = os.path.dirname(os.path.abspath(tex))
     parts = d.split(os.sep)
     if "latex" in parts:
         k = len(parts) - 1 - parts[::-1].index("latex")
-        root = parts[:k - 1] if k > 0 and parts[k - 1] == ".study" else parts[:k]
-        target = os.sep.join(root + ["pdf"] + parts[k + 1:])
-        return os.path.relpath(target, d)
+        if k > 0 and parts[k - 1] == ".study":
+            return os.path.relpath(os.sep.join(parts[:k - 1] + ["pdf"] + parts[k + 1:]), d)
     return "."
 
 
@@ -68,7 +66,6 @@ def report(log_path):
 
 def main():
     argv = sys.argv[1:]
-    keep = "--keep" in argv
     figs = "--figs" in argv
     pages_spec = None
     if "--pages" in argv:
@@ -104,7 +101,7 @@ def main():
             print("  overfull " + o)
         if len(over) > 10:
             print(f"  ... {len(over) - 10} more overfull boxes")
-        if ok and not keep:
+        if ok:
             latexmk(["-c"] + opts + [name], cwd)
         if ok and (figs or pages_spec):
             import pages as pg
