@@ -28,12 +28,17 @@ The user puts the topic PDFs (slides, lab handouts) loose in the subject directo
   <exams>/pages/<exam>/      p-NN.png per exam page (scans, colour-marked answers)
   _review.txt _changes.txt   written by prepare.sh
   question_bank.md           step 4
-  latex/
+  latex/                     sources only (no PDFs, no aux files)
     summaries/<name>.tex     one per in-scope topic/lab (topic03.tex, lab02.tex…), each compiles alone
     summaries/<name>_key.md  compact key points of each, for writing the mega exam
     mega_exam.tex            only the exam (+ formula sheet at the end)
     mega_exam_solutions.tex  solutions, same numbering
+  pdf/                       compiled PDFs only, what the student opens
+    summaries/<name>.pdf
+    mega_exam.pdf  mega_exam_solutions.pdf
 ```
+
+**PDFs never go next to the sources.** Always compile from the `.tex` folder with `latexmk -outdir=<pdf dir> -auxdir=.`, so the PDF lands in `pdf/` (or `pdf/summaries/`) and the aux files stay with the `.tex` until `latexmk -c` (with the same two options) removes them. Relative paths inside the `.tex` (`\slidefig{../../pages/…}`) still resolve from the `.tex` folder. Create `pdf/summaries/` before spawning the summary agents.
 
 `<topic>` in `pages/` is the source file name with every character outside `[A-Za-z0-9._-]` replaced by `_`, so LaTeX can use the path.
 
@@ -96,7 +101,7 @@ Write `study.json`:
   "exam": {"date": "2026-10-29 18:30", "format": "2 h, closed book, open questions", "language": "en"}
 }
 ```
-`name` is the base name of the summary files (`latex/summaries/<name>.tex`, `<name>_key.md`); `id` is the section of the question bank and the tag in the mega exam. List the kinds in that order (topics, labs, problems).
+`name` is the base name of the summary files (`latex/summaries/<name>.tex`, `<name>_key.md`, `pdf/summaries/<name>.pdf`); `id` is the section of the question bank and the tag in the mega exam. List the kinds in that order (topics, labs, problems).
 
 ## 4. Question bank (`question_bank.md`)
 
@@ -131,14 +136,14 @@ Spawn one subagent per in-scope topic, **all in the same message** so they run i
 > - Start from the preamble {abs path to templates/preamble.tex}; set the header to "{subject} --- {kind word in output_language, capitalised} {n}" / "{exam date}" (e.g. "Lab 2", not "Topic 20"). The environments `key`, `sol`, `info`, the macros `\Q`, `\D`, `\slidefig` and `listings` are already defined there.
 > - {If kind is lab or problems: This is a lab/exercise handout, not lecture slides: the summary covers what it teaches and asks for: the tools and commands, the APIs, each task or exercise with the approach and the key code or steps to solve it, and the expected output. Mark solutions you work out yourself "(not in the handout)".}
 > - **Completeness over brevity.** This summary replaces the slides for studying: every slide's content must be in it, in slide order, explained (not just listed). Do not drop examples, code, tables, definitions or caveats from the slides to save space. There is no page limit: length follows the material (as a rough guide, one page per 4–6 content slides). Concise wording is welcome; omitting content is not.
-> - **Reuse the slides' own diagrams.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose (state diagrams, memory layouts, protocol exchanges, architecture pictures), include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}`. The page number is the `=== p N ===` marker before that content; find the crop from the page image. Check the crops once, after the summary compiles: `~/.local/share/markitdown-venv/bin/python {abs path to scripts/pages.py} figsheet {name}.pdf /tmp/{name}_figs` renders only the pages with figures, four per PNG, and prints which pages each sheet holds; Read the sheets, fix the bad crops, and re-check only the pages you changed. Redraw in TikZ only if the original is unreadable or a cleaner version is clearly better. Then explain the figure in the text.
+> - **Reuse the slides' own diagrams.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose (state diagrams, memory layouts, protocol exchanges, architecture pictures), include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}`. The page number is the `=== p N ===` marker before that content; find the crop from the page image. Check the crops once, after the summary compiles: `~/.local/share/markitdown-venv/bin/python {abs path to scripts/pages.py} figsheet {abs path}/pdf/summaries/{name}.pdf /tmp/{name}_figs` renders only the pages with figures, four per PNG, and prints which pages each sheet holds; Read the sheets, fix the bad crops, and re-check only the pages you changed. Redraw in TikZ only if the original is unreadable or a cleaner version is clearly better. Then explain the figure in the text.
 > - Structure: (1) title with the slide range covered; (2) content, slide by slide or grouped by the slides' own sections, with their figures; (3) formulas, definitions and APIs to memorise, with every variable, unit, prototype and return value as the slides give them; (4) worked examples for every kind of calculation or code the topic has (verify numbers with Python, compile code if you can); (5) typical mistakes and confusions, if the slides or the bank show any.
 > - Every fact must come from the slides; follow their conventions (units, notation). When you add something the slides do not say (from the bank answers or general knowledge), mark it "(not in the slides)". If something is unclear, say so instead of inventing.
-> - Write {abs path}/latex/summaries/{name}.tex and compile it from that folder with `latexmk -pdf -interaction=nonstopmode -silent {name}.tex`; fix all errors and large overfull boxes, then `latexmk -c {name}.tex` (always with the file name: other agents compile in the same folder at the same time). If latexmk fails because its log vanished, run it again.
+> - Write {abs path}/latex/summaries/{name}.tex and compile it from that folder with `latexmk -pdf -interaction=nonstopmode -silent -outdir=../../pdf/summaries -auxdir=. {name}.tex`: the PDF goes to {abs path}/pdf/summaries/{name}.pdf, never next to the `.tex`. The log is `{name}.log` in the `.tex` folder. Fix all errors and large overfull boxes, then `latexmk -c -outdir=../../pdf/summaries -auxdir=. {name}.tex` (always with the file name: other agents compile in the same folder at the same time). If latexmk fails because its log vanished, run it again.
 > - Also write {abs path}/latex/summaries/{name}_key.md, starting with a `# {id} — {title}` line, in {output_language}, at most ~60 lines: the concepts, definitions, formulas, APIs, numeric conventions and calculation/code patterns of the topic, as compact bullets with the slide page for each (e.g. `- wait() blocks the parent until a child ends; returns its pid; status via WEXITSTATUS (p7)`). It is what the mega exam is written from, so include everything a question could be asked about, and nothing else (no prose, no examples).
 > - Reply with only: the path to the PDF, the page count, which slides you included as figures, and anything in the slides you could not interpret.
 
-When they finish, check that every in-scope `<name>.pdf` and `<name>_key.md` exists. Rerun or fix the ones that failed. Keep the "could not interpret" notes: they go into `STUDY.md`.
+When they finish, check that every in-scope `pdf/summaries/<name>.pdf` and `latex/summaries/<name>_key.md` exists, and that no PDF was left in `latex/summaries/` (move it if so). Rerun or fix the ones that failed. Keep the "could not interpret" notes: they go into `STUDY.md`.
 
 ## 6. Mega exam (main session)
 
@@ -154,9 +159,9 @@ Write it yourself, because it needs the whole picture. Read `question_bank.md` (
 ## 7. Compile
 
 ```bash
-cd latex && latexmk -pdf -interaction=nonstopmode -silent mega_exam.tex mega_exam_solutions.tex
+cd latex && latexmk -pdf -interaction=nonstopmode -silent -outdir=../pdf -auxdir=. mega_exam.tex mega_exam_solutions.tex
 ```
-Fix all errors. Check the `.log` for undefined references and large overfull boxes, render a page or two with figures to PNG and look at them, then run `latexmk -c mega_exam.tex mega_exam_solutions.tex` so only `.tex` and `.pdf` remain.
+The PDFs go to `pdf/`. Fix all errors. Check the `.log` (in `latex/`) for undefined references and large overfull boxes, render a page or two with figures to PNG and look at them, then run `latexmk -c -outdir=../pdf -auxdir=. mega_exam.tex mega_exam_solutions.tex` so `latex/` keeps only sources and `pdf/` only PDFs.
 
 ## 8. `STUDY.md` (the map of the folder)
 
@@ -165,6 +170,8 @@ Write `<subject>/STUDY.md` in `output_language` from `templates/STUDY.md`, filli
 ## 9. Re-runs (incremental)
 
 If `study.json` has topics without `kind`/`id` (made by an older version, where labs were numbered after the lectures as more topics), assign them as in step 3 and rename everything that uses the old numbers: summary files (`git mv` if it is a repo, else `mv`, and fix the `\lhead` and the title, e.g. "Topic 19" → "Lab 0"), the bank sections and every `[T19]`-style reference in the bank and its Patterns table, the mega exam tags, and `STUDY.md`. Recompile the renamed summaries.
+
+**Old layout (PDFs inside `latex/`):** if `latex/` contains PDFs (made by a version before 0.4.0), move them: `latex/summaries/*.pdf` → `pdf/summaries/`, `latex/*.pdf` → `pdf/`, keeping any other subfolder (e.g. `latex/old-exam/x.pdf` → `pdf/old-exam/x.pdf`). Delete leftover aux files in `latex/` (`.aux .log .fls .fdb_latexmk .out .toc`), and update the paths in `STUDY.md`. No recompiling is needed.
 
 When `study.json` already exists:
 1. Read `STUDY.md`. Run `prepare.sh` again and read `_changes.txt`.
