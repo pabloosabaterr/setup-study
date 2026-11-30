@@ -6,14 +6,16 @@ argument-hint: "[check] | scope and language in words, e.g. lectures 1-6 in Span
 
 # setup-study
 
-Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to this skill's base directory (shown when the skill loads); pass absolute paths to subagents.
+Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to the folder that holds this SKILL.md; pass absolute paths to subagents.
 
 **Scripts.** All are Python: `python <skill_dir>/scripts/<x>.py …` (Windows: `py` if `python` is not on PATH). They set up their own environment on first use. Use them instead of doing the same work by hand or reading logs: they print short reports.
+
+**Other agents.** Written for Claude Code; any agent that runs shell commands can follow it. No subagents: do the topics (step 5) and bank batches (step 4) one by one with the same prompt, each from a clean context if you can. No question tool: ask in chat and wait for the answer. No vision: never guess what an image shows; list the unchecked FIG pages, scans and hand-marked answers under Known gaps in `STUDY.md`.
 
 | script | does |
 |---|---|
 | `prepare.py <subject> <exams> [topics]` | convert, dedup, render pages; only what is new or changed (step 2) |
-| `build.py <file.tex>… [--pages 3,7-9 \| --figs]` | compile into `pdf/`, print only what must be fixed; with `--pages`/`--figs`, PNG sheets of those pages to Read |
+| `build.py <file.tex>… [--pages 3,7-9 \| --figs]` | compile into `pdf/`, print only what must be fixed; with `--pages`/`--figs`, PNG sheets of those pages to view |
 | `check.py <subject>` | missing summaries/key files/PDFs/bank sections, stray files in `latex/`, exam vs solutions mismatches per part, questions that ask to draw without a drawing in their solution |
 | `bank.py stats\|move\|remove\|sort-patterns <bank.md> …` | entries per section; move entries by tag or regex; remove a changed exam's entries; sort the Patterns tables by count |
 
@@ -67,7 +69,7 @@ python <skill_dir>/scripts/prepare.py <subject_dir> <exams_dir> [topics_dir]
 
 - `dedup/<topic>.txt`: slide text without what slide transitions repeat. A line `=== p N ===` marks where PDF page N starts.
 - `pages/<topic>/index.txt`: marks `FIG` on the pages that probably hold a diagram, table or figure (its second line lists them). Look at the images of those pages, and of pages whose text looks garbled, not of every page: each image costs far more than the text of the same slide.
-- `pages/<topic>/p-NN.png`, `exams/pages/<exam>/p-NN.png`: one image per PDF page. Read these PNGs rather than the PDFs (the Read tool cannot always open PDFs).
+- `pages/<topic>/p-NN.png`, `exams/pages/<exam>/p-NN.png`: one image per PDF page. Open/view these PNGs rather than the PDFs (not every agent can open PDFs).
 - `_review.txt`: photos and scanned PDFs with no text. Read their page images and transcribe what matters. Do not skip them.
 
 markitdown 0.1.x extracts by columns: diagram labels get glued to neighbouring lines or scattered as loose words (e.g. "Session Layer a medium, which might…"). They are not real text: look at the page image instead. If dedup ate something meaningful (table rows or formulas that repeat on purpose), check the raw `md/` file.
@@ -84,7 +86,7 @@ List the detected sources with the title taken from the first lines of each `ded
 
 Tell the kind from the file name and the first page (`Lab-02.pdf`, "Practical 2", "Problem set 1", "Folha de exercícios"…). Within a kind, use the number the source itself has (`Lab-00.pdf` → `L00`, "Lecture 7" → `T07`); if it has none, number in `sort -V` order from 01. The id names the bank section, the mega exam tags and the summary files, so a lab is never "topic 19". Also look in the slides (usually the first and last topics) for the exam date, format, duration and scope, and note which language the slides and exams use.
 
-Then ask the user, in a single AskUserQuestion call with two questions (skip any they already answered in the invocation, e.g. "topics 1 to 6, in English", or a pasted announcement with the syllabus):
+Then ask the user two questions at once (with your question tool if you have one, else in chat) (skip any they already answered in the invocation, e.g. "topics 1 to 6, in English", or a pasted announcement with the syllabus):
 1. **Which topics are in scope.** Options like "All (T01–T12, L00–L05)" and the scope the slides announce if there is one (e.g. "T01–T06 and labs 0–3, as stated in lecture 11"). They can type a range in Other. Partial topics ("first 8 slides of lecture 13") are allowed: cut the dedup file to that part (e.g. `dedup/<topic>_partial.txt`) and point `file` to it.
 2. **Which language for the documents.** Options: the course language, the user's own language if different (with technical terms kept in English), and English if neither is. Put the course language first and mark it (Recommended).
 
@@ -136,7 +138,7 @@ After writing or changing the Patterns tables, run `python <skill_dir>/scripts/b
 
 ## 5. Summaries: one subagent per topic
 
-Spawn one subagent per in-scope topic, **all in the same message** so they run in parallel (general-purpose type). Give each this prompt, filled in ({work} is the absolute path of `<subject>/.study`, {subject} of the subject folder):
+Spawn one subagent per in-scope topic, **all in the same message** so they run in parallel. Give each this prompt, filled in ({work} is the absolute path of `<subject>/.study`, {subject} of the subject folder):
 
 > Write a LaTeX summary in {output_language} of {kind word in output_language, e.g. "topic"/"lab"} {n} "{title}" of {subject}. {If not English: Keep technical terms in English as the course uses them.} All headings and prose in {output_language}; set the babel language accordingly in the preamble.
 > - Sources: read {work}/dedup/<file> entirely; `=== p N ===` marks where PDF page N starts. The page images of the original are in {work}/pages/<topic>/ (p-01.png, p-02.png…, one per PDF page; slides.pdf is the PDF itself). Read {work}/pages/<topic>/index.txt first: look at the images of the pages it marks FIG, and of any other page whose text is garbled or clearly lost a layout (scattered labels, a table or code that makes no sense). Do not look at the other pages: images cost far more than text. The raw text is {work}/md/<file>.md if the dedup removed something. {If partial: only pages/slides X–Y are in scope.}
@@ -144,7 +146,7 @@ Spawn one subagent per in-scope topic, **all in the same message** so they run i
 > - Start from the preamble {abs path to templates/preamble.tex}; set the header to "{subject} --- {kind word in output_language, capitalised} {n}" / "{exam date}" (e.g. "Lab 2", not "Topic 20"). The environments `key`, `sol`, `info`, the macros `\Q`, `\D`, `\slidefig`, the `gantt` timeline macros and `listings` are already defined there (usage in its comments).
 > - {If kind is lab or problems: This is a lab/exercise handout, not lecture slides: the summary covers what it teaches and asks for: the tools and commands, the APIs, each task or exercise with the approach and the key code or steps to solve it, and the expected output. Mark solutions you work out yourself "(not in the handout)".}
 > - **Completeness over brevity.** This summary replaces the slides for studying: every slide's content must be in it, in slide order, explained (not just listed). Do not drop examples, code, tables, definitions or caveats from the slides to save space. There is no page limit: length follows the material (as a rough guide, one page per 4–6 content slides). Concise wording is welcome; omitting content is not.
-> - **Pictures: the slides' own first.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose, include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}` (the page is the `=== p N ===` marker before that content; find the crop from the page image), then explain it in the text. Draw in TikZ (`gantt` macros for timelines) only what no slide shows and prose alone would make hard to follow (a trace or timeline for a worked example), or where the original is unreadable. Check the pictures once, after the summary compiles: `python {abs path to scripts/build.py} {name}.tex --figs` (add `--pages N,M` for TikZ drawings) prints PNG sheets, four pages per PNG; Read them, fix bad crops or overlapping labels, and re-check only the pages you changed.
+> - **Pictures: the slides' own first.** When a slide has a diagram, schema, timeline, table or figure that explains better than prose, include it from the original PDF with `\slidefig{<rel path to slides.pdf from latex/summaries>}{<pdf page>}{<trim l b r t as fractions>}{<caption naming the slide>}` (the page is the `=== p N ===` marker before that content; find the crop from the page image), then explain it in the text. Draw in TikZ (`gantt` macros for timelines) only what no slide shows and prose alone would make hard to follow (a trace or timeline for a worked example), or where the original is unreadable. Check the pictures once, after the summary compiles: `python {abs path to scripts/build.py} {name}.tex --figs` (add `--pages N,M` for TikZ drawings) prints PNG sheets, four pages per PNG; view them, fix bad crops or overlapping labels, and re-check only the pages you changed.
 > - Structure: (1) title with the slide range covered; (2) content, slide by slide or grouped by the slides' own sections, with their figures; (3) formulas, definitions and APIs to memorise, with every variable, unit, prototype and return value as the slides give them; (4) worked examples for every kind of calculation or code the topic has (verify numbers with Python, compile code if you can); (5) typical mistakes and confusions, if the slides or the bank show any.
 > - Every fact must come from the slides; follow their conventions (units, notation). When you add something the slides do not say (from the bank answers or general knowledge), mark it "(not in the slides)". If something is unclear, say so instead of inventing.
 > - Write {work}/latex/summaries/{name}.tex and compile it with `python {abs path to scripts/build.py} {work}/latex/summaries/{name}.tex` (never latexmk by hand); fix everything it prints and rebuild. Compile only your own file: other agents compile in the same folder at the same time.{If the study.json has `code`: Code is written for {code.platform}, as the exam expects; compile it, and do not replace APIs by workarounds for the machine you run on.}
@@ -170,7 +172,7 @@ Write it yourself, because it needs the whole picture. Read `question_bank.md` (
 python <skill_dir>/scripts/build.py .study/latex/mega_exam.tex .study/latex/mega_exam_solutions.tex
 python <skill_dir>/scripts/check.py <subject>
 ```
-Fix everything `build.py` and `check.py` print, then run `build.py .study/latex/mega_exam_solutions.tex --pages <pages with drawings>` and Read the sheets.
+Fix everything `build.py` and `check.py` print, then run `build.py .study/latex/mega_exam_solutions.tex --pages <pages with drawings>` and view the sheets.
 
 ## 8. `STUDY.md` (the map of the folder)
 

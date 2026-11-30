@@ -27,6 +27,13 @@ Everything else (markitdown, pdfminer, pypdfium2, Pillow) is installed by the sc
 - macOS / Linux: `~/.local/share/markitdown-venv`
 - Windows: `%LOCALAPPDATA%\setup-study\venv`
 
+## Other agents (untested)
+
+1. Clone the repo: `git clone https://github.com/pabloosabaterr/setup-study`.
+2. Point your agent at it: add one line to its instructions file (`AGENTS.md`, `GEMINI.md`, rules…, global or in the subject folder) saying "to prepare an exam, follow `<clone>/plugins/setup-study/skills/setup-study/SKILL.md`", or open the repo and it reads `AGENTS.md`.
+3. The agent must be able to run shell commands; scanned exams and diagrams need a model with vision.
+4. The requirements in section 2 still apply. Summary quality depends on the model.
+
 ## 3. Check it works
 
 In a subject folder with a few slide PDFs and an `exams/` folder, run `/setup-study check`. It creates the venv, converts the files and reports what is pending, without writing summaries or exams. Then run `/setup-study`.
