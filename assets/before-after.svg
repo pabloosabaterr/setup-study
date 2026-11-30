@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="250" viewBox="0 0 860 250" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <defs><marker id="a" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#8A8F98"/></marker></defs>
+  <rect x="10" y="10" width="360" height="230" rx="12" fill="#5B82A8"/>
+  <text x="30" y="42" font-size="17" font-weight="700" fill="#fff">Before</text>
+  <g xml:space="preserve" font-size="13" fill="#fff" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
+    <text x="30" y="72">lecture-01.pdf … lecture-22.pdf</text>
+    <text x="30" y="94">Lab-00.pdf … Lab-09.pdf</text>
+    <text x="30" y="116">exams/2013 … 2022/  (34 files)</text>
+    <text x="30" y="138">  half of the answers scanned,</text>
+    <text x="30" y="160">  some only circled in pen</text>
+    <text x="30" y="194" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-style="italic" opacity=".85">~600 slides, no idea what comes up</text>
+  </g>
+  <path d="M385 125 L465 125" stroke="#8A8F98" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <text x="425" y="112" font-size="12" text-anchor="middle" fill="#8A8F98">/setup-study</text>
+  <rect x="480" y="10" width="370" height="230" rx="12" fill="#3C7A3C"/>
+  <text x="500" y="42" font-size="17" font-weight="700" fill="#fff">After</text>
+  <g xml:space="preserve" font-size="13" fill="#fff" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
+    <text x="500" y="72">pdf/summaries/</text>
+    <text x="500" y="94">  topic01.pdf … topic22.pdf</text>
+    <text x="500" y="116">  lab00.pdf … lab09.pdf</text>
+    <text x="500" y="138">pdf/mega_exam.pdf</text>
+    <text x="500" y="160">pdf/mega_exam_solutions.pdf</text>
+    <text x="500" y="194" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-style="italic" opacity=".9">every slide explained, every past</text>
+    <text x="500" y="214" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-style="italic" opacity=".9">question filed, the top patterns first</text>
+  </g>
+</svg>

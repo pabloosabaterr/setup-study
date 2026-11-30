@@ -3,8 +3,9 @@ slides, clean the exams and render every page to PNG. Incremental: only
 (re)converts sources that are new or newer than their output. Works on macOS,
 Linux and Windows (no bash, no external PDF tools).
 
-Usage: python prepare.py <subject_dir> <exams_dir> [topics_dir]
+Usage: python prepare.py <subject_dir> <exams_dir> [topics_dir] [--dry-run]
   topics_dir: defaults to the loose PDF/PPTX/DOCX files in <subject_dir>.
+  --dry-run: only list the sources that are new or changed; write nothing.
 
 Output: everything goes to the hidden work folder <subject_dir>/.study/
 (the inputs are never touched; see layout.py):
@@ -110,7 +111,33 @@ def words(path):
         return len(f.read().split())
 
 
+def dry_run(subject, exams, slides):
+    work = layout.work_dir(subject)
+    pending = []
+    for f in sorted(os.listdir(slides), key=natural):
+        if f.lower().endswith(DOCS) and not f.lower().startswith(("mega_exam", "topic")):
+            s = status(os.path.join(work, "dedup", os.path.splitext(f)[0] + ".txt"), os.path.join(slides, f))
+            if s:
+                pending.append(f"TOPIC {s}: {f}")
+    skip = {os.path.join(exams, d) for d in ("md", "clean", "pages")}
+    for root, dirs, files in os.walk(exams):
+        dirs[:] = [d for d in dirs if os.path.join(root, d) not in skip]
+        for f in files:
+            rel = os.path.relpath(os.path.join(root, f), exams)
+            n = os.path.splitext(rel.replace(os.sep, "_").replace("/", "_"))[0]
+            if f.lower().endswith(DOCS):
+                s = status(os.path.join(work, "exams", "clean", n + ".md"), os.path.join(root, f))
+                if s:
+                    pending.append(f"EXAM {s}: {rel}")
+    print("== New or changed sources:" + ("" if pending else " none"))
+    for p in pending:
+        print("  " + p)
+
+
 def main():
+    dry = "--dry-run" in sys.argv
+    if dry:
+        sys.argv.remove("--dry-run")
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     subject = os.path.abspath(sys.argv[1])
@@ -119,6 +146,8 @@ def main():
     if os.path.exists(os.path.join(subject, "study.json")) and \
             not os.path.exists(os.path.join(layout.work_dir(subject), "study.json")):
         sys.exit("old layout (study.json at the top): run migrate.py <subject> <exams_dir> first")
+    if dry:
+        return dry_run(subject, exams, slides)
     base = layout.make_work(subject)          # .study/
     exams_out = os.path.join(base, "exams")   # .study/exams/
     review_path = os.path.join(base, "_review.txt")
