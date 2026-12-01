@@ -7,7 +7,7 @@
 <p align="center"><em>Drop in your slides and past exams. Get back a study kit.</em></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude_Code-skill-1F4E79?style=flat-square" alt="Claude Code skill">
+  <img src="https://img.shields.io/badge/agent-skill-1F4E79?style=flat-square" alt="Agent skill">
   <img src="https://img.shields.io/badge/macOS_·_Linux_·_Windows-supported-1F4E79?style=flat-square" alt="macOS, Linux, Windows">
   <img src="https://img.shields.io/badge/output-LaTeX_→_PDF-1F4E79?style=flat-square" alt="LaTeX to PDF">
   <img src="https://img.shields.io/badge/license-MIT-1F4E79?style=flat-square" alt="MIT license">
@@ -51,7 +51,7 @@ my-subject/
   <img src="assets/pipeline.svg" width="860" alt="Slides and past exams are converted to text and page images, then turned into a question bank and per-topic summaries, and finally into a mock exam with solutions in pdf/">
 </p>
 
-1. **Convert.** Every PDF/PPTX/DOCX becomes text. The repeated lines left by slide transitions are removed and each line keeps its page number. Every page is also saved as an image, and the slides that have diagrams are marked, so Claude looks only at the pages that need it. Scans and photos are flagged and read from their images.
+1. **Convert.** Every PDF/PPTX/DOCX becomes text. The repeated lines left by slide transitions are removed and each line keeps its page number. Every page is also saved as an image, and the slides that have diagrams are marked, so the agent looks only at the pages that need it. Scans and photos are flagged and read from their images.
 2. **Ask.** Which topics are on this exam, and which language to write in (technical terms stay as the course uses them).
 3. **Bank.** Every past question goes under its topic, with official answers attached. Answers marked only by circling are read from the page image. It also counts which patterns repeat most.
 4. **Summaries.** One subagent per topic, all in parallel. Each one covers every slide in order, with no page limit.
@@ -62,7 +62,7 @@ Add a lecture or an exam later and run it again: only the new files are converte
 
 ## Install
 
-In Claude Code, as two separate prompts:
+As a Claude Code plugin, in two separate prompts:
 
 ```
 /plugin marketplace add pabloosabaterr/setup-study
@@ -77,7 +77,7 @@ You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run install
 
 ## Use
 
-Open Claude Code in the subject folder and run:
+Open your agent in the subject folder and run:
 
 ```
 /setup-study
@@ -89,7 +89,7 @@ You can answer the questions up front:
 /setup-study lectures 1 to 12 and labs 0 to 5, in Spanish
 ```
 
-Or just ask in your own words: *"prepare the exam for Operating Systems"*, *"I added lectures 21 and 22"*.
+In agents without slash commands, or if you prefer, just ask in your own words: *"prepare the exam for Operating Systems"*, *"I added lectures 21 and 22"*.
 
 To see what is pending before the expensive part (new slides or exams, missing PDFs, solutions without their drawing). It only converts new files and reports; it writes no summaries or exams:
 
@@ -99,7 +99,7 @@ To see what is pending before the expensive part (new slides or exams, missing P
 
 ## Under the hood
 
-Claude does the reading and writing. The mechanical work is done by small Python scripts that print short reports, so tokens go to the material, not to logs:
+The agent does the reading and writing. The mechanical work is done by small Python scripts that print short reports, so tokens go to the material, not to logs:
 
 | Script | What it does |
 |---|---|
@@ -117,7 +117,7 @@ Yes. Code rules only apply if `study.json` says the subject has code (`"code": {
 You choose the language of the summaries. The mock exam questions use the language of the real exam, and technical terms stay as the course uses them.
 
 **My old exams are scanned or photographed.**
-They are rendered to images and Claude reads them. Pages it could not read are listed in `STUDY.md`, so nothing is skipped without telling you.
+They are rendered to images and the agent reads them (this needs a model with vision). Pages it could not read are listed in `STUDY.md`, so nothing is skipped without telling you.
 
 **Will it invent things?**
 Every fact must come from the slides. Anything added from past answers or general knowledge is marked *(not in the slides)*, and slide errors or ambiguities are flagged instead of being silently fixed.
