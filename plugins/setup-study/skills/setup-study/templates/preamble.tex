@@ -7,8 +7,9 @@
 \usepackage[margin=2.2cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{enumitem}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
 \usepackage{graphicx}
 \usepackage[export]{adjustbox}
 \usepackage{listings}
@@ -55,6 +56,35 @@
 \newcommand{\slidefig}[5][.8\linewidth]{\par\begin{center}
   \adjincludegraphics[page=#3,trim=#4,clip,width=#1,max height=.45\textheight,keepaspectratio]{#2}\\[-2pt]
   {\footnotesize\itshape #5}\end{center}}
+
+% A message on the wire, header by header (like the slides' coloured Ethernet / IP / UDP / app boxes).
+% Use it INSTEAD of prose or bullets whenever the text lists the headers of one packet/frame
+% ("Ethernet A -> B, Type 0x0800; IP x -> y; UDP 67 -> 68; DHCPOFFER ..."):
+%   \begin{pkt}[DHCPOFFER (p12)]            optional title
+%     \plink{Ethernet}{\texttt{AC:84:C6:5D:0E:01} $\to$ \texttt{3C:22:FB:4A:91:C2}, Type \texttt{0x0800}}
+%     \pnet{IP}{\texttt{192.168.1.1} $\to$ \texttt{192.168.1.23}}
+%     \ptrans{UDP}{port 67 $\to$ port 68}
+%     \papp{DHCP}{\texttt{DHCPOFFER xid 0x3903F326 yiaddr 192.168.1.23}}
+%   \end{pkt}
+% Rows go outermost (link) first. Colours by layer: \plink, \pnet, \ptrans, \papp; \pother{label}{..}
+% for anything else (ARP fields, 802.11, a cache line). Several messages in a row (an exchange, hop by
+% hop) are several pkt boxes, or a table with one column per message/hop.
+\definecolor{pktlink}{HTML}{D9732B}
+\definecolor{pktnet}{HTML}{3567A8}
+\definecolor{pkttrans}{HTML}{5C5C5C}
+\definecolor{pktapp}{HTML}{2E8B47}
+\definecolor{pktother}{HTML}{B8860B}
+\newenvironment{pkt}[1][]{\par\smallskip\begin{center}\small
+  \if\relax\detokenize{#1}\relax\else{\footnotesize\bfseries #1}\par\nopagebreak[4]\vspace{2pt}\fi
+  \renewcommand{\arraystretch}{1.2}\setlength{\tabcolsep}{5pt}%
+  \begin{tabular}{@{}>{\centering\arraybackslash}p{1.85cm}@{\hspace{2pt}}>{\raggedright\arraybackslash}p{.72\linewidth}@{}}}
+  {\end{tabular}\end{center}\smallskip}
+\newcommand{\pkl}[3]{\cellcolor{#1}\textcolor{white}{\footnotesize\bfseries #2} & \cellcolor{#1!10}#3\\\noalign{\vskip 1.5pt}}
+\newcommand{\plink}{\pkl{pktlink}}
+\newcommand{\pnet}{\pkl{pktnet}}
+\newcommand{\ptrans}{\pkl{pkttrans}}
+\newcommand{\papp}{\pkl{pktapp}}
+\newcommand{\pother}{\pkl{pktother}}
 
 % Timelines / Gantt charts (scheduling traces, disk or I/O timelines), drawn with TikZ.
 %   \begin{gantt}            % optional [tikz options], e.g. [x=.3cm] to squeeze
