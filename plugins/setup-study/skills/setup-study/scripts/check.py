@@ -15,7 +15,9 @@ Checks:
   titles in the open parts, one key item per multiple-choice question, and
   numbering restarting at 1 in every part (\\setcounter{q}{0});
 - questions that ask to draw (draw, sketch, timeline, diagram, Gantt, and
-  the Spanish/Portuguese words) whose solution has no drawing.
+  the Spanish/Portuguese words) whose solution has no drawing;
+- lines of summaries and solutions with 3+ arrows in running text (outside
+  drawings, tables, code and display math): draw them (flow, seq, table, pkt).
 """
 import json
 import os
@@ -29,6 +31,9 @@ AUX = (".aux", ".log", ".fls", ".fdb_latexmk", ".out", ".toc", ".synctex.gz", ".
 DRAW = re.compile(r"\b(draw|sketch|timeline|diagram|gantt|dibuj\w*|esquema|diagrama|desenh\w*|cronograma)\b", re.I)
 PICTURE = re.compile(r"\\begin\{(tikzpicture|gantt)\}|\\slidefig|\\includegraphics|\\adjincludegraphics")
 QCMD = re.compile(r"\\(Q|MC)\{([^}]*)\}")
+ARROW = re.compile(r"\\(?:to|rightarrow|longrightarrow|leftrightarrow|ra|mapsto)(?![A-Za-z])|→|↔|-->")
+NOPROSE = re.compile(r"\\begin\{(tikzpicture|gantt|seq|pkt|tabular\*?|tabularx|longtable|lstlisting|verbatim|"
+                     r"equation\*?|align\*?|gather\*?)\}.*?\\end\{\1\}|(?<!\\)\\\[.*?\\\]|(?<!\\)%[^\n]*|\\slidefig[^\n]*", re.S)
 
 problems = []
 
@@ -98,6 +103,31 @@ def check_topics(base):
             warn(f"{tid}: no '## {tid}' section in question_bank.md")
 
 
+def arrows_in_prose(path, label):
+    """Lines with 3+ arrows outside drawings/tables/code: a structure written as prose."""
+    t = open(path, encoding="utf-8").read()
+    start = max(t.find("\\begin{document}"), 0)
+    # blank out the preamble and non-prose regions but keep the newlines, so line numbers stay right
+    t = re.sub(r"[^\n]", " ", t[:start]) + t[start:]
+    t = NOPROSE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), t)
+    hits = [(n, len(ARROW.findall(line))) for n, line in enumerate(t.split("\n"), 1)]
+    hits = [(n, k) for n, k in hits if k >= 3]
+    if hits:
+        shown = ", ".join(f"{n} ({k})" for n, k in hits[:8]) + (" ..." if len(hits) > 8 else "")
+        warn(f"{label}: {len(hits)} line(s) with 3+ arrows in prose, draw them (flow/seq/table/pkt): lines {shown}")
+
+
+def check_arrows(base):
+    sdir = os.path.join(base, "latex", "summaries")
+    if os.path.isdir(sdir):
+        for f in sorted(os.listdir(sdir)):
+            if f.endswith(".tex"):
+                arrows_in_prose(os.path.join(sdir, f), f)
+    so = os.path.join(base, "latex", "mega_exam_solutions.tex")
+    if os.path.exists(so):
+        arrows_in_prose(so, "mega_exam_solutions.tex")
+
+
 def check_exam(base):
     ex = os.path.join(base, "latex", "mega_exam.tex")
     so = os.path.join(base, "latex", "mega_exam_solutions.tex")
@@ -138,6 +168,7 @@ def main():
     check_layout(base)
     check_topics(base)
     check_exam(base)
+    check_arrows(base)
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:
