@@ -14,7 +14,7 @@
 \usepackage[export]{adjustbox}
 \usepackage{listings}
 \usepackage{tikz}
-\usetikzlibrary{positioning,fit,decorations.pathreplacing}
+\usetikzlibrary{positioning,fit,decorations.pathreplacing,backgrounds}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
 \usepackage[most]{tcolorbox}
@@ -56,6 +56,39 @@
 \newcommand{\slidefig}[5][.8\linewidth]{\par\begin{center}
   \adjincludegraphics[page=#3,trim=#4,clip,width=#1,max height=.45\textheight,keepaspectratio]{#2}\\[-2pt]
   {\footnotesize\itshape #5}\end{center}}
+
+% Arrows in prose mean a structure: draw it instead (any subject).
+% A chain or pipeline (steps, stages, a causal chain, a path through devices):
+%   \flow{ONU, Passive splitter, OLT, Agg switch, BNG}      left to right, scaled down if too wide
+%   \vflow{Fetch, Decode, Execute}                         top to bottom (long chains, long items)
+%   Items with commas go in braces: \flow{{a, b}, c}. Line breaks inside an item: \\
+% An exchange between parties over time (protocol messages, client/server calls, processes; 6+ parties: [2.4cm]):
+%   \begin{seq}{Laptop, Resolver, Root}      optional [3.2cm] = gap between parties (default 2.8cm)
+%     \seqmsg{1}{2}{A? www.fct.unl.pt}           arrow from party 1 to party 2, label above
+%     \seqmsg[solfr]{2}{1}{A 193.136.126.43}     other colour (replies)
+%     \seqnote{2}{cache hit}                  small note on party 2's lifeline
+%   \end{seq}
+% State diagrams, trees, graphs: plain TikZ. Pairs "x -> y" (mappings, correspondences, cause/effect,
+% before/after): a table with one row per pair.
+\tikzset{flowbox/.style={draw=accent,fill=accent!8,rounded corners=2pt,font=\small,align=center,inner sep=4pt},
+  flowarrow/.style={->,thick,accent}}
+\newcommand{\flowchain}[2]{\begin{tikzpicture}[node distance=5mm]
+  \foreach \x [count=\i] in {#2}{\ifnum\i=1 \node[flowbox] (fl1) {\x};
+    \else\pgfmathtruncatemacro{\pr}{\i-1}\node[flowbox,#1=of fl\pr] (fl\i) {\x};
+    \draw[flowarrow] (fl\pr)--(fl\i);\fi}\end{tikzpicture}}
+\newcommand{\flow}[1]{\par\smallskip\begin{center}\adjustbox{max width=\linewidth}{\flowchain{right}{#1}}\end{center}\smallskip}
+\newcommand{\vflow}[1]{\par\smallskip\begin{center}\flowchain{below}{#1}\end{center}\smallskip}
+\newcounter{seqrow}
+\newenvironment{seq}[2][2.8cm]{\par\smallskip\begin{center}\begin{tikzpicture}[x=#1,y=-.62cm]
+  \setcounter{seqrow}{0}%
+  \foreach \a [count=\i] in {#2}{\node[draw=accent,fill=accent!10,rounded corners=2pt,font=\small\bfseries,
+    align=center,anchor=south] at (\i,0) {\a}; \xdef\seqn{\i}}}%
+  {\begin{scope}[on background layer]\foreach \i in {1,...,\seqn}{\draw[black!30,dashed] (\i,0)--(\i,{\the\value{seqrow}+.7});}\end{scope}
+  \end{tikzpicture}\end{center}\smallskip}
+\newcommand{\seqmsg}[4][accent]{\stepcounter{seqrow}\draw[->,thick,#1] (#2,\the\value{seqrow}) --
+  node[above,font=\scriptsize,inner sep=1.5pt,fill=white,fill opacity=.85,text opacity=1] {#4} (#3,\the\value{seqrow});}
+\newcommand{\seqnote}[2]{\stepcounter{seqrow}\node[font=\scriptsize\itshape,fill=keybg,draw=keyfr,inner sep=2pt,
+  rounded corners=1pt] at (#1,\the\value{seqrow}) {#2};}
 
 % A message on the wire, header by header (like the slides' coloured Ethernet / IP / UDP / app boxes).
 % Use it INSTEAD of prose or bullets whenever the text lists the headers of one packet/frame
