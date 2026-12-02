@@ -17,7 +17,9 @@ Checks:
 - questions that ask to draw (draw, sketch, timeline, diagram, Gantt, and
   the Spanish/Portuguese words) whose solution has no drawing;
 - lines of summaries and solutions with 3+ arrows in running text (outside
-  drawings, tables, code and display math): draw them (flow, seq, table, pkt).
+  drawings, tables, code and display math): draw them (flow, seq, table, pkt);
+- summaries with closing sections the student does not read ("to memorise",
+  "worked examples", "common/typical mistakes"): delete them.
 """
 import json
 import os
@@ -128,6 +130,19 @@ def check_arrows(base):
         arrows_in_prose(so, "mega_exam_solutions.tex")
 
 
+CLOSING = re.compile(r"\\section\*?\{([^}]*(memori[sz]e|worked example|mistakes|confusions|pitfalls)[^}]*)\}", re.I)
+
+
+def check_closing(base):
+    sdir = os.path.join(base, "latex", "summaries")
+    if os.path.isdir(sdir):
+        for f in sorted(os.listdir(sdir)):
+            if f.endswith(".tex"):
+                heads = [m.group(1) for m in CLOSING.finditer(open(os.path.join(sdir, f), encoding="utf-8").read())]
+                if heads:
+                    warn(f"{f}: sections nobody reads, delete them: " + "; ".join(heads))
+
+
 def check_exam(base):
     ex = os.path.join(base, "latex", "mega_exam.tex")
     so = os.path.join(base, "latex", "mega_exam_solutions.tex")
@@ -169,6 +184,7 @@ def main():
     check_topics(base)
     check_exam(base)
     check_arrows(base)
+    check_closing(base)
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:

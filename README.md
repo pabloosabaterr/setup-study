@@ -17,7 +17,7 @@
 
 You have forty slide decks, a folder of old exams from the last ten years (half of them scanned), and two weeks. `setup-study` reads all of it and gives you:
 
-- **one complete summary per lecture or lab**: every slide explained, the slides' own diagrams cropped in, formulas and APIs to memorise, worked examples checked with Python;
+- **one complete summary per lecture or lab**: every slide explained, in slide order, with the slides' own diagrams cropped in and their examples solved (numbers checked with Python);
 - **a question bank**: every past-exam question filed under its topic, with the official answer when there is one, and a table of what comes up most;
 - **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
 
