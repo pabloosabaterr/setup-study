@@ -18,6 +18,8 @@ Checks:
   the Spanish/Portuguese words) whose solution has no drawing;
 - lines of summaries and solutions with 3+ arrows in running text (outside
   drawings, tables, code and display math): draw them (flow, seq, table, pkt);
+- summaries with a numbered list of 3+ steps in a (sub)section that has no
+  drawing of its own (a slide crop does not count): draw each step;
 - summaries with closing sections the student does not read ("to memorise",
   "worked examples", "common/typical mistakes"): delete them.
 """
@@ -130,6 +132,38 @@ def check_arrows(base):
         arrows_in_prose(so, "mega_exam_solutions.tex")
 
 
+DRAWN = re.compile(r"\\begin\{(tikzpicture|gantt|seq|pkt|steps)\}|\\v?flow\{")
+HEADING = re.compile(r"^\\(?:sub)?section\*?\{", re.M)
+
+
+def steps_in_prose(path, label):
+    """(Sub)sections with a numbered list of 3+ items and no drawing: steps told in prose."""
+    t = open(path, encoding="utf-8").read()
+    start = max(t.find("\\begin{document}"), 0)
+    t = t[start:]
+    cuts = [m.start() for m in HEADING.finditer(t)] + [len(t)]
+    bad = []
+    for a, b in zip(cuts, cuts[1:]):
+        block = t[a:b]
+        for m in re.finditer(r"\\begin\{enumerate\}(.*?)\\end\{enumerate\}", block, re.S):
+            if len(re.findall(r"\\item\b", m.group(1))) >= 3 and not DRAWN.search(block):
+                head = block.split("\n", 1)[0]
+                title = re.sub(r"^\\(?:sub)?section\*?\{|\}\s*$", "", head) if HEADING.match(head) else ""
+                bad.append(title or f"line {t[:a].count(chr(10)) + 1}")
+                break
+    if bad:
+        warn(f"{label}: steps in prose with no drawing, draw each step (steps/seq/flow): " + "; ".join(bad[:6])
+             + (" ..." if len(bad) > 6 else ""))
+
+
+def check_steps(base):
+    sdir = os.path.join(base, "latex", "summaries")
+    if os.path.isdir(sdir):
+        for f in sorted(os.listdir(sdir)):
+            if f.endswith(".tex"):
+                steps_in_prose(os.path.join(sdir, f), f)
+
+
 CLOSING = re.compile(r"\\section\*?\{([^}]*(memori[sz]e|worked example|mistakes|confusions|pitfalls)[^}]*)\}", re.I)
 
 
@@ -184,6 +218,7 @@ def main():
     check_topics(base)
     check_exam(base)
     check_arrows(base)
+    check_steps(base)
     check_closing(base)
     if problems:
         print(f"{len(problems)} problem(s):")
