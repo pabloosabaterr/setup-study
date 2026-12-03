@@ -148,7 +148,7 @@ def steps_in_prose(path, label):
         for m in re.finditer(r"\\begin\{enumerate\}(.*?)\\end\{enumerate\}", block, re.S):
             if len(re.findall(r"\\item\b", m.group(1))) >= 3 and not DRAWN.search(block):
                 head = block.split("\n", 1)[0]
-                title = re.sub(r"^\\(?:sub)?section\*?\{|\}\s*$", "", head) if HEADING.match(head) else ""
+                title = re.sub(r"^\\(?:sub)?section\*?\{|\}\s*(\\label\{[^}]*\}\s*)?$", "", head) if HEADING.match(head) else ""
                 bad.append(title or f"line {t[:a].count(chr(10)) + 1}")
                 break
     if bad:
