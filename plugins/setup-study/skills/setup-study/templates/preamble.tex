@@ -90,6 +90,32 @@
 \newcommand{\seqnote}[2]{\stepcounter{seqrow}\node[font=\scriptsize\itshape,fill=keybg,draw=keyfr,inner sep=2pt,
   rounded corners=1pt] at (#1,\the\value{seqrow}) {#2};}
 
+% A process in steps (an algorithm on an example, tables that change, a failure and its recovery):
+% one small drawing per step, side by side, numbered, with a line or two of prose under each.
+%   \begin{steps}[3]                         optional: panels per row (default 2)
+%     \stepfig{F detects the failure}{\begin{tikzpicture} ... \end{tikzpicture}}{F sets G to $\infty$.}
+%     \stepfig{A believes F}{...}{...}
+%   \end{steps}
+% Arguments: title, drawing (TikZ, a small table, a pkt box...), caption. Highlight what changed in
+% that step (colour \textcolor{hl}{..}, a red link, a bold cell). Rename \stepname to the document's
+% language ("Paso", "Passo"). Style for graphs: nodes [rt] (router/node), [rthl] highlighted,
+% links [lk], failed links [lkdown], announcements [ann] with a label.
+\newcommand{\stepname}{Step}
+\definecolor{hl}{HTML}{C0392B}
+\tikzset{rt/.style={circle,draw=accent,fill=accent!10,thick,minimum size=6mm,inner sep=1pt,font=\scriptsize\bfseries},
+  rthl/.style={rt,draw=hl,fill=hl!15},
+  lk/.style={thick,black!55}, lkdown/.style={thick,hl,dashed},
+  ann/.style={->,thick,solfr,shorten >=2pt,shorten <=2pt}}
+\newcounter{stepn}
+\newcommand{\stepcols}{2}
+\newenvironment{steps}[1][2]{\par\smallskip\setcounter{stepn}{0}\renewcommand{\stepcols}{#1}%
+  \begin{center}\setlength{\lineskip}{10pt}}{\end{center}\smallskip}
+\newcommand{\stepfig}[3]{\refstepcounter{stepn}%
+  \begin{minipage}[t]{\dimexpr\linewidth/\stepcols-1.2em\relax}\centering
+  {\small\bfseries\color{accent}\stepname\ \thestepn: #1}\par\smallskip
+  \adjustbox{max width=\linewidth}{#2}\par\smallskip
+  {\footnotesize\raggedright #3\par}\end{minipage}\hspace{1.2em plus 1fil}\allowbreak}
+
 % A message on the wire, header by header (like the slides' coloured Ethernet / IP / UDP / app boxes).
 % Use it INSTEAD of prose or bullets whenever the text lists the headers of one packet/frame
 % ("Ethernet A -> B, Type 0x0800; IP x -> y; UDP 67 -> 68; DHCPOFFER ..."):

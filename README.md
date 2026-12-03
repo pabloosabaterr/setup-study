@@ -17,7 +17,7 @@
 
 You have forty slide decks, a folder of old exams from the last ten years (half of them scanned), and two weeks. `setup-study` reads all of it and gives you:
 
-- **one complete summary per lecture or lab**: every slide explained, in slide order, with the slides' own diagrams cropped in and their examples solved (numbers checked with Python);
+- **one complete summary per lecture or lab**: every slide explained, in slide order, with a schema for every step of every process (the slides' own pictures cropped in only for static figures) and their examples solved (numbers checked with Python);
 - **a question bank**: every past-exam question filed under its topic, with the official answer when there is one, and a table of what comes up most;
 - **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
 
@@ -105,7 +105,7 @@ The agent does the reading and writing. The mechanical work is done by small Pyt
 |---|---|
 | `prepare.py` | converts, dedups and renders pages; only touches what changed |
 | `build.py` | compiles a `.tex` into `pdf/` and prints only errors, broken references and overflowing lines |
-| `check.py` | finds missing summaries, exam/solution mismatches, and questions that ask for a drawing their solution lacks |
+| `check.py` | finds missing summaries, exam/solution mismatches, steps told in prose instead of drawn, and questions that ask for a drawing their solution lacks |
 | `bank.py` | moves, removes and counts question-bank entries; sorts the patterns table |
 
 ## FAQ
