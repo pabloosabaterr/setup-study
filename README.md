@@ -97,6 +97,8 @@ To see what is pending before the expensive part (new slides or exams, missing P
 /setup-study check
 ```
 
+Then work through the mock exam with your agent: ask for the next question. It gives each statement verbatim, corrects your answer against the solutions file and keeps an `error_log.md` with only your real mistakes. Review rounds re-ask just the parts you got wrong, with a hint before the answer.
+
 ## Under the hood
 
 The agent does the reading and writing. The mechanical work is done by small Python scripts that print short reports, so tokens go to the material, not to logs:

@@ -1,6 +1,6 @@
 ---
 name: setup-study
-description: Build study material for a university subject from its slides and past exams - one complete LaTeX/PDF summary per topic, a question bank, and a mega mock exam with a separate solutions file; incremental on re-runs. Use when the user runs /setup-study, asks to prepare an exam or study material for a subject ("prepare the exam for X", "make summaries and a mock exam", "prepara el examen de X"), or drops topic PDFs and a past-exams folder into a subject directory.
+description: Build study material for a university subject from its slides and past exams - one complete LaTeX/PDF summary per topic, a question bank, and a mega mock exam with a separate solutions file; incremental on re-runs. Use when the user runs /setup-study, asks to prepare an exam or study material for a subject ("prepare the exam for X", "make summaries and a mock exam", "prepara el examen de X"), or drops topic PDFs and a past-exams folder into a subject directory. Also use when the user works through the mega exam (or a past exam) with you: giving questions, correcting answers and keeping the error list (step 11).
 argument-hint: "[check] | scope and language in words, e.g. lectures 1-6 in Spanish"
 ---
 
@@ -196,3 +196,27 @@ When `study.json` already exists:
 ## 10. Final report
 
 Briefly: the generated or updated PDFs with their paths, `STUDY.md`, the number of exams used, the 3–5 most frequent patterns, and anything you could not read (from `_review.txt` and the subagents' reports).
+
+## 11. Study sessions (after the setup)
+
+When the student works through the mega exam (or a past exam) with you. File and folder names are always in English; everything written inside them and all your replies use `output_language`.
+
+1. **Statement:** give the next question's statement **in full and verbatim, in the exam's language, untranslated** (with everything it depends on: figure, data, list of steps), **one sub-question at a time**. Never just "go on with 7".
+2. **Correction** (first pass; review rounds follow rule 4): in `output_language`, short, always in this order and always all three:
+   1. **Verdict:** ✅/⚠️/❌ for the sub-question, with what was missing or wrong in one line.
+   2. **Exam answer:** the model answer taken from the solutions file (read it before correcting; same points, nothing added), right or wrong.
+   3. **Next statement:** the next sub-question's statement, verbatim (rule 1).
+   Do any tool calls (error log, progress log) **before** writing the reply, so that verdict + exam answer + next statement all sit together in the final message after the last tool call. Text written before a tool call may not be visible to the student.
+3. **Error log**, student-facing at the top of the subject folder: `error_log.md` (one per exam if the subject has several, e.g. `error_log_midterm2.md`; if the student already keeps one under another name, keep using it):
+   - Heading: `### <part><n> · <topic> — <day>: a ✅ · b ⚠️ · c ❌` (e.g. `B18`: Part B, question 18).
+   - Below it, one bullet per ⚠️/❌ with the correct answer (and the trap they fell into).
+   - Anything they postpone: ⏳ plus where it was rescheduled (day and block).
+   - **Only real content errors.** No format omissions and no details they say they already know; an answer right in essence is ✅ with no note. If they ask you not to note something, remove it. When in doubt, leave it out.
+4. **Review rounds** (re-asking only the mistakes of the error log, e.g. rounds R2/R3):
+   - Ask **only the part that was failed**, not the whole sub-question: a short question built from the error-log line plus the minimum context from the statement (statement text verbatim, in the exam's language).
+   - Doesn't know it: give **a hint first**, not the answer.
+   - **Almost right** (⚠️ by a little): no exam answer yet; give a hint about what is missing and let them complete it. Exam answer only after their second attempt.
+   - Right: remove the line from the error log. Wrong again: keep it and append the round (e.g. `· R1, R2`).
+5. **Graphs and figures:** open the PDF in the system viewer (`open`, `xdg-open` or `start`) instead of drawing them in ASCII.
+6. **Write-the-code questions:** a student-facing `code/` folder in the subject (exception to Layout) with one file per question (`q<n>_<topic>.<ext>`) in the student's programming language (ask once and store it as `answer_code_language` in `study.json`, e.g. `"C"`). Each file holds only what the statement gives: the statement verbatim as a comment, the types and the **declarations** (forward declarations / prototypes) of the API it names, and the empty function(s) to write. No mocks, no tests, no runnable examples, no hints. Check it only parses (e.g. `cc -fsyntax-only`). The student writes the function and pastes it to you for correction.
+7. If the student keeps a study plan with a progress log, add one line per session or change there.
