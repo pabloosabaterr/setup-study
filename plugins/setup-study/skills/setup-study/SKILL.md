@@ -105,9 +105,11 @@ Write `study.json`:
      "file": "dedup/Lab-00.txt", "pages": "pages/Lab-00", "title": "Lab 0: Wireshark basics", "in_scope": true}
   ],
   "exam": {"date": "2026-10-29 18:30", "format": "2 h, closed book, open questions", "language": "en"},
-  "code": {"platform": "Linux, gcc, POSIX threads", "note": "write code as in the exam, never platform workarounds"}
+  "code": {"platform": "Linux, gcc, POSIX threads", "note": "write code as in the exam, never platform workarounds"},
+  "preferences": {"answer_code_language": "C", "error_log": "../error_log.md", "progress_log": null}
 }
 ```
+`preferences` is **optional** and holds the student's own choices for study sessions (step 11); never hard-code them in this file. `answer_code_language`: the language the student writes code answers in (ask the first time it is needed). `error_log`: the error log file (default `../error_log.md`; set it to the file the student already keeps, if any). `progress_log`: a study-plan file where each session gets a line (default none). Add a key when the student states a lasting preference; ask before overwriting one.
 `code` is **optional**: add it only when the subject has code, with the platform the exam assumes (from the slides or exams, or ask). When present, every code example and solution is written for that platform exactly as the exam expects, even if the machine you run on differs (e.g. Linux `sem_init` while working on macOS, which lacks it): compile it where you can, run it only if the platform matches, and say "compiled, not run" otherwise. Never replace the expected API by a workaround for your own machine.
 `name` is the base name of the summary files (`latex/summaries/<name>.tex`, `<name>_key.md`, `pdf/summaries/<name>.pdf`); `id` is the section of the question bank and the tag in the mega exam.
 
@@ -207,7 +209,7 @@ When the student works through the mega exam (or a past exam) with you. File and
    2. **Exam answer:** the model answer taken from the solutions file (read it before correcting; same points, nothing added), right or wrong.
    3. **Next statement:** the next sub-question's statement, verbatim (rule 1).
    Do any tool calls (error log, progress log) **before** writing the reply, so that verdict + exam answer + next statement all sit together in the final message after the last tool call. Text written before a tool call may not be visible to the student.
-3. **Error log**, student-facing at the top of the subject folder: `error_log.md` (one per exam if the subject has several, e.g. `error_log_midterm2.md`; if the student already keeps one under another name, keep using it):
+3. **Error log**, student-facing at the top of the subject folder: `preferences.error_log` in `study.json`, default `error_log.md` (one per exam if the subject has several, e.g. `error_log_midterm2.md`; if the student already keeps one under another name, store it there and keep using it):
    - Heading: `### <part><n> · <topic> — <day>: a ✅ · b ⚠️ · c ❌` (e.g. `B18`: Part B, question 18).
    - Below it, one bullet per ⚠️/❌ with the correct answer (and the trap they fell into).
    - Anything they postpone: ⏳ plus where it was rescheduled (day and block).
@@ -218,5 +220,5 @@ When the student works through the mega exam (or a past exam) with you. File and
    - **Almost right** (⚠️ by a little): no exam answer yet; give a hint about what is missing and let them complete it. Exam answer only after their second attempt.
    - Right: remove the line from the error log. Wrong again: keep it and append the round (e.g. `· R1, R2`).
 5. **Graphs and figures:** open the PDF in the system viewer (`open`, `xdg-open` or `start`) instead of drawing them in ASCII.
-6. **Write-the-code questions:** a student-facing `code/` folder in the subject (exception to Layout) with one file per question (`q<n>_<topic>.<ext>`) in the student's programming language (ask once and store it as `answer_code_language` in `study.json`, e.g. `"C"`). Each file holds only what the statement gives: the statement verbatim as a comment, the types and the **declarations** (forward declarations / prototypes) of the API it names, and the empty function(s) to write. No mocks, no tests, no runnable examples, no hints. Check it only parses (e.g. `cc -fsyntax-only`). The student writes the function and pastes it to you for correction.
-7. If the student keeps a study plan with a progress log, add one line per session or change there.
+6. **Write-the-code questions:** a student-facing `code/` folder in the subject (exception to Layout) with one file per question (`q<n>_<topic>.<ext>`) in the student's programming language (`preferences.answer_code_language` in `study.json`; ask once and store it there). Each file holds only what the statement gives: the statement verbatim as a comment, the types and the **declarations** (forward declarations / prototypes) of the API it names, and the empty function(s) to write. No mocks, no tests, no runnable examples, no hints. Check it only parses (e.g. `cc -fsyntax-only`). The student writes the function and pastes it to you for correction.
+7. If `preferences.progress_log` is set, add one line there per session or change.
