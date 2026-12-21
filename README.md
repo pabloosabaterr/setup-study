@@ -20,6 +20,7 @@ You have forty slide decks, a folder of old exams from the last ten years (half 
 - **one complete summary per lecture or lab**: every slide explained, in slide order, with a schema for every step of every process (the slides' own pictures cropped in only for static figures) and their examples solved (numbers checked with Python);
 - **a question bank**: every past-exam question filed under its topic, with the official answer when there is one, and a table of what comes up most;
 - **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
+- **optionally, an EPUB of each topic summary** for reading on a Kindle or any e-reader: reflowable text, sharp drawings and formulas, a table of contents and a plain cover if you want one.
 
 <p align="center">
   <img src="assets/before-after.svg" width="860" alt="Before: 22 lecture PDFs, 10 lab handouts and 34 past exams, half scanned. After: one summary PDF per lecture and lab, a mock exam and its solutions in pdf/">
@@ -42,6 +43,7 @@ my-subject/
     summaries/                       topic01.pdf  topic02.pdf ...  lab01.pdf ...
     mega_exam.pdf
     mega_exam_solutions.pdf
+    kindle/                          topic01.epub ...  (only if you ask for the e-reader version)
   .study/                            hidden: config, question bank, converted text, page images, LaTeX
 ```
 

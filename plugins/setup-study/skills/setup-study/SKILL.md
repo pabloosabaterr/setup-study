@@ -18,6 +18,7 @@ Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to t
 | `build.py <file.tex>… [--pages 3,7-9 \| --figs]` | compile into `pdf/`, print only what must be fixed; with `--pages`/`--figs`, PNG sheets of those pages to view |
 | `check.py <subject>` | missing summaries/key files/PDFs/bank sections, stray files in `latex/`, exam vs solutions mismatches per part, questions that ask to draw without a drawing in their solution, lines with several arrows left in prose |
 | `bank.py stats\|move\|remove\|sort-patterns <bank.md> …` | entries per section; move entries by tag or regex; remove a changed exam's entries; sort the Patterns tables by count |
+| `kindle.py <subject> [ID …] [--cover]` | EPUBs of the topic summaries for a Kindle in `pdf/kindle/`, optional cover (step 7b) |
 
 **Arguments.** `check` → status only: run `prepare.py` (incremental, cheap), `check.py <subject>` and `bank.py stats .study/question_bank.md`, report in a few lines (scope in `study.json`, new or changed sources, problems found, what `/setup-study` would do) and **stop**: no subagents, summaries, mega exam or compiling. Any other text ("lectures 1 to 6, in Spanish", "I added lectures 21 and 22") is input for steps 3 and 9.
 
@@ -32,7 +33,8 @@ The student only sees their inputs and `pdf/`. Everything else lives in the hidd
   *.pdf  or <topics_dir>/    topic slides / lab handouts (input, untouched)
   <exams>/                   past exams (input, untouched)
   pdf/                       what the student opens: summaries/<name>.pdf,
-                             mega_exam.pdf, mega_exam_solutions.pdf
+                             mega_exam.pdf, mega_exam_solutions.pdf,
+                             kindle/<name>.epub (only if asked, step 7b)
   .study/                    work folder (hidden)
     STUDY.md                 map of the folder for agents (step 8)
     study.json               config: scope, exam info (you write it)
@@ -179,6 +181,20 @@ python <skill_dir>/scripts/check.py <subject>
 ```
 Fix everything `build.py` and `check.py` print, then run `build.py .study/latex/mega_exam_solutions.tex --pages <pages with drawings>` and view the sheets.
 
+## 7b. Kindle version (optional)
+
+After the summaries compile, ask once (question tool, else chat) whether the student wants an **e-reader version** of the topic summaries, and whether each book should get a **cover**. Skip the question if `study.json` already has a `kindle` entry or the user already said. Give the cost with the question so they can decide:
+- Only summaries of kind `topic` are converted, never labs, problem sets or the mega exam: their wide tables and long solutions read badly reflowed.
+- Format: EPUB only (made for the Kindle via Send to Kindle; any EPUB reader works). Reflowable text; simple inline math becomes text that scales with the reader's font; TikZ drawings are compiled with pdflatex as in the PDFs and, like slide crops and harder math, become sharp grey PNGs sized to the screen; boxes become bordered blocks, pseudocode monospace text; a table of contents. Black and white.
+- Cover (optional): a plain typographic page with the subject, the topic number and title, and the exam; costs nothing extra.
+- Estimate: about **10–20 s of compiling per topic** and **under 1k tokens per topic** in your context when the script runs clean (one line per file), plus ~2k to look at one cover. A topic that fails needs a fix in `kindle.py` (usually 10–50k tokens, once: the fix then serves every topic and subject). Say the total for their number of topics (e.g. 19 topics ≈ 5 min and ~20k tokens if clean), and offer to do them **in batches** (e.g. the topics they study next) if they are short on usage.
+
+Store the answer in `study.json` as `"kindle": {"epub": true, "cover": true}` (or `{"epub": false}`), then:
+```bash
+python <skill_dir>/scripts/kindle.py <subject> [T02 T03 …] [--cover]
+```
+No ids = every in-scope topic. Look at one cover the first time (`--keep` keeps the work folder: `.study/kindle/<name>/cover.png`; delete the folder afterwards). A `FAILED` line gives the TeX error (the work folder is kept); the usual cause is a construct `kindle.py` does not rewrite yet (a new box environment, listing option, drawing macro): fix it in the script, not in the summary, and rerun only that topic. `kindle.py` never writes outside `.study/kindle/` and `pdf/kindle/`. Tell the student to send the files with Send to Kindle **as EPUB** (no conversion to PDF).
+
 ## 8. `STUDY.md` (the map of the folder)
 
 Write `.study/STUDY.md` in `output_language` from `templates/STUDY.md`, following its comment. Known gaps come from the subagents' reports, `_review.txt` and your own work.
@@ -192,12 +208,12 @@ When `study.json` already exists:
 4. New or changed exams → `bank.py remove question_bank.md <source>` for each changed one, extract only those exams into the bank, update the counts in Patterns and run `bank.py sort-patterns`.
 5. Regenerate a summary (subagent, step 5) only if its topic file changed, its bank section changed, it just entered the scope, or the user asks. Leave the others untouched.
 6. If anything above changed, **extend** the mega exam and its solutions: new questions at the end of each part (never renumber), the answer key and the info box (scope, counts, patterns) updated, and a short dated note at the top of the solutions saying which numbers are new. Rewrite them from scratch only if the user asks.
-7. Run `build.py` and `check.py` on what you changed, and update `STUDY.md`.
+7. Run `build.py` and `check.py` on what you changed, and update `STUDY.md`. If `study.json` has `"kindle": {"epub": true}`, rerun `kindle.py` for the topics whose summary changed (with `--cover` if `cover` is true).
 8. If `prepare.py` reported no changes and the scope did not change, say there is nothing new and stop.
 
 ## 10. Final report
 
-Briefly: the generated or updated PDFs with their paths, `STUDY.md`, the number of exams used, the 3–5 most frequent patterns, and anything you could not read (from `_review.txt` and the subagents' reports).
+Briefly: the generated or updated PDFs (and EPUBs, if any) with their paths, `STUDY.md`, the number of exams used, the 3–5 most frequent patterns, and anything you could not read (from `_review.txt` and the subagents' reports).
 
 ## 11. Study sessions (after the setup)
 
