@@ -117,12 +117,18 @@ def _mathtext(t):
 HARD_MATH = re.compile(r'\\(frac|dfrac|tfrac|sqrt|sum|prod|int|binom|over|begin|hat|bar|overline|underline|vec|tilde|'
                        r'mathbb|underbrace|overbrace|stackrel|overset|underset|limits|not|substack|xrightarrow|color|'
                        r'arg\s*max|arg\s*min|cases|array|phantom|hline|mathop|widehat|dot|ddot)(?![A-Za-z])')
+MATH_FONTS = {'mathit', 'textit', 'mathcal', 'mathbf', 'textbf', 'boldsymbol'}
 TEXT_OK = re.compile(r'\\(?!(textit|textbf|textsubscript|textsuperscript)\{|[{}_%#&])')
 
 
 def inline_math_text(t):
     """Simple inline math as text (it then scales with the reader's font size); None if it needs a picture."""
     if HARD_MATH.search(t) or re.search(r'\\(mathrm|text|operatorname|mbox|textrm)\b', t):
+        return None
+    # a user macro (\vn, \given...) or a $ pair that is not math (>{$\displaystyle}l<{$} in a column spec)
+    # would lose its meaning as text
+    if t.count('{') != t.count('}') or any(c not in MATHSYM and c not in MATH_FONTS
+                                           for c in re.findall(r'\\([A-Za-z]+)', t)):
         return None
     t2 = re.sub(r'(?<![\\A-Za-z])([A-Za-z]+)', r'\\textit{\1}', t)
     t2 = re.sub(r'(?<![\\{])-', '\u2212', t2)
@@ -281,6 +287,56 @@ def _crop(pages_dir, path, page, trim, figdir, sizes, n):
     return name
 
 
+def _slide_macros(pre, body):
+    r"""Macros (of the preamble or the body) that name a slides PDF or draw one of its pages, so _slidefigs
+    sees literal paths and pages in the body:
+    \newcommand{\sd}{../../pages/<dir>/slides.pdf} -> every {\sd} argument becomes the path;
+    \newcommand{\rg}[1]{\adjincludegraphics[page=#1,...]{\sd}} -> every call is expanded (a definition in the
+    body is dropped)."""
+    defn = r'\\(?:newcommand|renewcommand|providecommand)\*?\{\\([A-Za-z]+)\}'
+    paths = re.findall(defn + r'\{([^{}]*pages/[^{}]*\.pdf)\}', pre + '\n' + body)
+    def subst(t):
+        for name, path in paths:
+            t = re.sub(r'(?<!command)(?<!command\*)\{\\%s\}' % name, lambda _: '{%s}' % path, t)
+        return t
+    body = subst(body)
+    def figmacros(t):   # [(start, end, name, nargs, definition)]
+        out = []
+        for m in re.finditer(defn + r'\[(\d)\]\{', t):
+            try:
+                d, end = _group(t, m.end() - 1)
+            except ValueError:
+                continue
+            d = subst(d)
+            if re.search(r'\\(?:adj)?includegraphics', d) and 'pages/' in d and '#' in d:
+                out.append((m.start(), end, m.group(1), int(m.group(2)), d))
+        return out
+    macros = [x[2:] for x in figmacros(pre)]
+    for a, b, name, n, d in reversed(figmacros(body)):
+        body = body[:a] + body[b:]
+        macros.append((name, n, d))
+    for name, n, d in macros:
+        out, pos = [], 0
+        for c in re.finditer(r'\\%s(?![A-Za-z])' % name, body):
+            if c.start() < pos:
+                continue
+            i, args = c.end(), []
+            try:
+                for _ in range(n):
+                    while body[i] in ' \t':
+                        i += 1
+                    a, i = _group(body, i)
+                    args.append(a)
+            except (ValueError, IndexError):
+                continue
+            out.append(body[pos:c.start()])
+            out.append(re.sub(r'#(\d)', lambda k: args[int(k.group(1)) - 1], d))
+            pos = i
+        out.append(body[pos:])
+        body = ''.join(out)
+    return body
+
+
 def _slidefigs(body, pages_dir, figdir, sizes):
     r"""\slidefig{../../pages/<dir>/slides.pdf}{page}{trim}{caption}, and any \(adj)includegraphics of such a PDF,
     -> a PNG cropped from pages/<dir>/p-NN.png. tex4ht would otherwise rasterise the whole slides PDF with
@@ -377,6 +433,19 @@ def _picture_spans(body, drawing):
                 depth -= 1
                 if depth == 0:
                     spans.append((start, m.end()))
+    # tables with math columns (>{$...}l<{$}): tex4ht's picture math cannot split $ across cells
+    for m in re.finditer(r'\\begin\{tabular\}', body):
+        try:
+            spec, _ = _group(body, m.end())
+        except (ValueError, IndexError):
+            continue
+        if re.search(r'[<>]\{\s*\$', spec):
+            depth = 0
+            for e in re.finditer(r'\\(begin|end)\{tabular\}', body[m.start():]):
+                depth += 1 if e.group(1) == 'begin' else -1
+                if depth == 0:
+                    spans.append((m.start(), m.start() + e.end()))
+                    break
     cmds = [n for n, d in drawing.items() if d[0] == 'cmd']
     if cmds:
         for m in re.finditer(r'\\(%s)(?![A-Za-z])' % '|'.join(map(re.escape, cmds)), body):
@@ -453,7 +522,8 @@ def _prerender_tikz(pre, body, work, sizes):
              if not any(da <= a < db for da, db in dspans)]   # a drawing inside a definition is not one
     if not spans:
         return body
-    pics = [body[a:b] for a, b in spans]
+    pics = [body[a:b] if not body.startswith('\\begin{tabular}', a)
+            else '\\begin{preview}' + body[a:b] + '\\end{preview}' for a, b in spans]
     mark = '\n\\begin{preview}\\rule{1pt}{1pt}\\end{preview}\n'   # a tiny page between pictures
     doc = (pre + '\n\\usepackage[active,tightpage]{preview}\\PreviewEnvironment{tikzpicture}'
            '\\setlength\\PreviewBorder{3pt}\n\\begin{document}\n'
@@ -530,7 +600,7 @@ def prepare(src_tex, out_tex, pages_dir, title, author):
     # \color inside a TikZ font= key leaves an unbalanced group in dvisvgm's output; colour is lost on e-ink anyway
     body = re.sub(r'(font\s*=\s*\{?[^,\]]*?)\\color\{[^{}]*\}', r'\1', body)
     body = simplify_inline_math(body)
-    body = _slidefigs(body, pages_dir, work, sizes)
+    body = _slidefigs(_slide_macros(pre, body), pages_dir, work, sizes)
     # contents after the title block (also feeds the EPUB nav/NCX)
     body = re.sub(r'(\\end\{center\}\n)', r'\1\\tableofcontents\n', body, count=1)
     # scaling boxes around TikZ break dvisvgm (unbalanced groups); the reader scales images with CSS instead.
