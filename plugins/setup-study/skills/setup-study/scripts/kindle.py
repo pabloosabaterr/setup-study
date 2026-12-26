@@ -15,7 +15,8 @@ Usage: python kindle.py <subject> [ID ...] [--cover] [--book] [--keep]
 - --book: also join the topics given into one EPUB, pdf/kindle/book_<first>-<last>.epub, with one
   table of contents (topics as chapters) and each topic's cover as a part page; topics whose EPUB is
   newer than their summary and this script are not rebuilt.
-- --cover: also draw a plain typographic cover (subject, number, title, exam)
+- --cover: also draw a plain typographic cover (for the book: the subject's short name big,
+  "kindle": {"short": ...} in study.json or its initials, and the topics small) (subject, number, title, exam)
   and set it as the book cover.
 - Needs pdflatex, tex4ebook and dvisvgm (TeX Live has them; MiKTeX: install
   tex4ebook) and rsvg-convert (macOS: brew install librsvg; Debian/Ubuntu: apt
@@ -639,7 +640,7 @@ COVER_TEX = r'''\documentclass{standalone}
 \node[anchor=north west, inner sep=0, font=\fontsize{10}{12}\selectfont, text=black!60] at (10,119) {@KIND@};
 \node[anchor=north west, inner sep=0, font=\fontsize{80}{80}\selectfont\bfseries, text=black!80] at (8,113) {@NUM@};
 \node[anchor=north west, inner sep=0, text width=87mm, align=left,
-      font=\fontsize{21}{25}\selectfont\bfseries] at (10,82) {\hyphenpenalty=10000\exhyphenpenalty=10000 @TITLE@};
+      font=\fontsize{@TS@}{@TL@}\selectfont\bfseries] at (10,82) {\hyphenpenalty=10000\exhyphenpenalty=10000 @TITLE@};
 \draw[black, line width=0.4pt] (10,50) -- (40,50);
 \node[anchor=south west, inner sep=0, font=\fontsize{9}{11}\selectfont, text=black!70] at (10,52) {@EXAM@};
 \end{tikzpicture}
@@ -651,7 +652,7 @@ def _texesc(s):
     return re.sub(r'([&%#_$])', r'\\\1', s)
 
 
-def make_cover(work, png, subject, kind_word, num, title, exam, seed):
+def make_cover(work, png, subject, kind_word, num, title, exam, seed, title_size=21):
     import random
     rnd = random.Random(seed)
     x, y = rnd.randint(0, 2), rnd.randint(1, 3)
@@ -663,7 +664,8 @@ def make_cover(work, png, subject, kind_word, num, title, exam, seed):
     xy = ['(%g,%g)' % (10 + a * 11, 12 + b * 7) for a, b in pts]
     path = ' -- '.join(xy)
     nodes = '\n'.join('\\fill[black!75] %s circle (1.1);' % p for p in xy)
-    tex = (COVER_TEX.replace('@PATH@', path).replace('@NODES@', nodes)
+    tex = (COVER_TEX.replace('@TS@', str(title_size)).replace('@TL@', str(round(title_size * 1.2)))
+           .replace('@PATH@', path).replace('@NODES@', nodes)
            .replace('@SUBJECT@', _texesc(subject)).replace('@KIND@', _texesc(kind_word))
            .replace('@NUM@', num).replace('@TITLE@', _texesc(title)).replace('@EXAM@', _texesc(exam)))
     f = os.path.join(work, 'cover.tex')
@@ -1034,10 +1036,15 @@ def main():
         cover = None
         if '--cover' in flags:
             cover = os.path.join(work, 'bookcover.png')
-            make_cover(work, cover, cfg.get('subject', ''), kind + 's', '%02d–%02d' % (a['n'], b['n']),
-                       'All the summaries' if len(items) == len([x for x in cfg['topics'] if x.get('in_scope')
-                                                                 and x['kind'] == a['kind']]) else 'Summaries',
-                       exam_line(os.path.join(study, 'latex', 'summaries', a['name'] + '.tex'), cfg), seed=a['n'] * 31 + b['n'])
+            # the book: the subject's short name big (kindle.short in study.json, else its initials),
+            # the range of topics small underneath
+            short = cfg.get('kindle', {}).get('short') or ''.join(w[0] for w in cfg.get('subject', '').split()
+                                                                     if w[:1].isupper())
+            whole = len(items) == len([x for x in cfg['topics'] if x.get('in_scope') and x['kind'] == a['kind']])
+            make_cover(work, cover, cfg.get('subject', ''), '', short,
+                       '%s %d–%d%s' % (kind + 's', a['n'], b['n'], ' · all the summaries' if whole else ''),
+                       exam_line(os.path.join(study, 'latex', 'summaries', a['name'] + '.tex'), cfg),
+                       seed=a['n'] * 31 + b['n'], title_size=14)
         out = os.path.join(outdir, name + '.epub')
         make_book(items, out, '%s — %s' % (cfg.get('subject', ''), label), cfg.get('subject', ''), cover,
                   os.path.join(work, 'book'))
