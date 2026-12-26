@@ -18,7 +18,7 @@ Paths below like `<skill_dir>/scripts/…` and `templates/…` are relative to t
 | `build.py <file.tex>… [--pages 3,7-9 \| --figs]` | compile into `pdf/`, print only what must be fixed; with `--pages`/`--figs`, PNG sheets of those pages to view |
 | `check.py <subject>` | missing summaries/key files/PDFs/bank sections, stray files in `latex/`, exam vs solutions mismatches per part, questions that ask to draw without a drawing in their solution, lines with several arrows left in prose |
 | `bank.py stats\|move\|remove\|sort-patterns <bank.md> …` | entries per section; move entries by tag or regex; remove a changed exam's entries; sort the Patterns tables by count |
-| `kindle.py <subject> [ID …] [--cover]` | EPUBs of the topic summaries for a Kindle in `pdf/kindle/`, optional cover (step 7b) |
+| `kindle.py <subject> [ID …] [--cover] [--book]` | EPUBs of the topic summaries for a Kindle in `pdf/kindle/`, optional cover, optionally joined into one book (step 7b) |
 
 **Arguments.** `check` → status only: run `prepare.py` (incremental, cheap), `check.py <subject>` and `bank.py stats .study/question_bank.md`, report in a few lines (scope in `study.json`, new or changed sources, problems found, what `/setup-study` would do) and **stop**: no subagents, summaries, mega exam or compiling. Any other text ("lectures 1 to 6, in Spanish", "I added lectures 21 and 22") is input for steps 3 and 9.
 
@@ -193,7 +193,7 @@ Store the answer in `study.json` as `"kindle": {"epub": true, "cover": true}` (o
 ```bash
 python <skill_dir>/scripts/kindle.py <subject> [T02 T03 …] [--cover]
 ```
-No ids = every in-scope topic. Look at one cover the first time (`--keep` keeps the work folder: `.study/kindle/<name>/cover.png`; delete the folder afterwards). A `FAILED` line gives the TeX error (the work folder is kept); the usual cause is a construct `kindle.py` does not rewrite yet (a new box environment, listing option, drawing macro): fix it in the script, not in the summary, and rerun only that topic. `kindle.py` never writes outside `.study/kindle/` and `pdf/kindle/`. Tell the student to send the files with Send to Kindle **as EPUB** (no conversion to PDF).
+No ids = every in-scope topic. Also offer **one book** with all of them (`--book`, with the ids in order): `pdf/kindle/book_<first>-<last>.epub`, one table of contents with the topics as chapters, each topic's cover as a part page, its own cover with `--cover`. The per-topic EPUBs stay and are what the book is joined from: fixing one topic rebuilds only that one (~15 s) and the join takes seconds, so keep both. Images are 16-level grey (what e-ink shows), so a whole course stays under Gmail's 25 MB for Send to Kindle. Look at one cover the first time (`--keep` keeps the work folder: `.study/kindle/<name>/cover.png`; delete the folder afterwards). A `FAILED` line gives the TeX error (the work folder is kept); the usual cause is a construct `kindle.py` does not rewrite yet (a new box environment, listing option, drawing macro): fix it in the script, not in the summary, and rerun only that topic. `kindle.py` never writes outside `.study/kindle/` and `pdf/kindle/`. Tell the student to send the files with Send to Kindle **as EPUB** (no conversion to PDF).
 
 ## 8. `STUDY.md` (the map of the folder)
 

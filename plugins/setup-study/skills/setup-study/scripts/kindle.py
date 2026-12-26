@@ -4,7 +4,7 @@ slide crops as grey PNGs sized in em, harder math as images, boxes as bordered
 blocks, pseudocode as monospace text, a table of contents and, optionally, a
 cover. Made for black-and-white e-ink readers sent the file by Send to Kindle.
 
-Usage: python kindle.py <subject> [ID ...] [--cover] [--keep]
+Usage: python kindle.py <subject> [ID ...] [--cover] [--book] [--keep]
 
 - No IDs: every in-scope summary of kind "topic" in study.json. Labs, problem
   sets and the mega exam are not converted (their wide tables and long
@@ -12,6 +12,9 @@ Usage: python kindle.py <subject> [ID ...] [--cover] [--keep]
 - Output: <subject>/pdf/kindle/<name>.epub. The sources, the PDFs and
   .study/pages are never touched; the work happens in .study/kindle/<name>/
   and is deleted on success (--keep keeps it; it is always kept on failure).
+- --book: also join the topics given into one EPUB, pdf/kindle/book_<first>-<last>.epub, with one
+  table of contents (topics as chapters) and each topic's cover as a part page; topics whose EPUB is
+  newer than their summary and this script are not rebuilt.
 - --cover: also draw a plain typographic cover (subject, number, title, exam)
   and set it as the book cover.
 - Needs pdflatex, tex4ebook and dvisvgm (TeX Live has them; MiKTeX: install
@@ -636,7 +639,7 @@ COVER_TEX = r'''\documentclass{standalone}
 \node[anchor=north west, inner sep=0, font=\fontsize{10}{12}\selectfont, text=black!60] at (10,119) {@KIND@};
 \node[anchor=north west, inner sep=0, font=\fontsize{80}{80}\selectfont\bfseries, text=black!80] at (8,113) {@NUM@};
 \node[anchor=north west, inner sep=0, text width=87mm, align=left,
-      font=\fontsize{21}{25}\selectfont\bfseries] at (10,82) {@TITLE@};
+      font=\fontsize{21}{25}\selectfont\bfseries] at (10,82) {\hyphenpenalty=10000\exhyphenpenalty=10000 @TITLE@};
 \draw[black, line width=0.4pt] (10,50) -- (40,50);
 \node[anchor=south west, inner sep=0, font=\fontsize{9}{11}\selectfont, text=black!70] at (10,52) {@EXAM@};
 \end{tikzpicture}
@@ -759,6 +762,18 @@ def _add_cover(d, png):
     open(opf, 'w', encoding='utf8').write(s)
 
 
+def _eink_png(d):
+    """Every PNG to 16 grey levels, 4 bits: what an e-ink screen shows, at about half the size."""
+    import io
+    from PIL import Image
+    for f in glob.glob(os.path.join(d, '**', '*.png'), recursive=True):
+        im = Image.open(f).convert('L').quantize(16)
+        b = io.BytesIO()
+        im.save(b, 'PNG', optimize=True, bits=4)
+        if len(b.getvalue()) < os.path.getsize(f):
+            open(f, 'wb').write(b.getvalue())
+
+
 def postprocess(epubdir, out, cover_png=None, pngs=None):
     d = os.path.join(epubdir, 'OEBPS')
     info = _svg_to_png(d)
@@ -779,6 +794,7 @@ def postprocess(epubdir, out, cover_png=None, pngs=None):
         raise RuntimeError('SVG left in content.opf')
     if cover_png:
         _add_cover(d, cover_png)
+    _eink_png(d)
     # sanity: every referenced image exists
     missing = []
     for x in glob.glob(os.path.join(d, '*.xhtml')):
@@ -813,6 +829,128 @@ def exam_line(src_tex, cfg):
     return ' '.join(x for x in (e.get('name', 'Exam').split(',')[0], e.get('date', '')) if x)
 
 
+BOOK_NAV = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Contents</title><style>ol{list-style:none;padding-left:1em}li{margin:.2em 0}</style></head>
+<body><nav epub:type="toc" id="toc"><h1>Contents</h1>
+@LIST@
+</nav></body></html>
+"""
+
+
+def _ncx_points(xml_text):
+    """[(label, src, children)] from an NCX navMap (the 'Contents' entry dropped)."""
+    import xml.etree.ElementTree as ET
+    ns = {'n': 'http://www.daisy.org/z3986/2005/ncx/'}
+    root = ET.fromstring(xml_text)
+    def walk(el):
+        out = []
+        for np in el.findall('n:navPoint', ns):
+            label = np.find('n:navLabel/n:text', ns).text or ''
+            src = np.find('n:content', ns).get('src')
+            if label.strip() != 'Contents':
+                out.append((label.strip(), src, walk(np)))
+        return out
+    return walk(root.find('n:navMap', ns))
+
+
+def make_book(items, out, title, subject, cover_png, work):
+    """Join topic EPUBs (made by this script) into one book: each topic in its own folder, its cover as a part
+    page, one table of contents with the topics as chapters and their sections inside."""
+    import html
+    oebps = os.path.join(work, 'OEBPS')
+    os.makedirs(os.path.join(work, 'META-INF'), exist_ok=True)
+    manifest, spine, toc = [], [], []
+    for t, path in items:
+        pre = t['name']
+        z = zipfile.ZipFile(path)
+        for n in z.namelist():
+            if n.startswith('OEBPS/') and not n.endswith('/'):
+                dst = os.path.join(oebps, pre, n[len('OEBPS/'):])
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                open(dst, 'wb').write(z.read(n))
+        opf = z.read('OEBPS/content.opf').decode('utf8')
+        ids, navs = {}, set()
+        for m in re.finditer(r'<item\b([^>]*)>', opf):
+            a = dict(re.findall(r'([\w-]+)=[\'"]([^\'"]*)[\'"]', m.group(1)))
+            if a.get('media-type') == 'application/x-dtbncx+xml':
+                ncx = a['href']
+                continue
+            props = a.get('properties', '').split()
+            if 'nav' in props:
+                navs.add(a['id'])
+            props = ' '.join(x for x in props if x not in ('nav', 'cover-image'))
+            iid = '%s_%s' % (pre, re.sub(r'[^\w.-]', '_', a['id']))
+            ids[a['id']] = (iid, pre + '/' + a['href'])
+            manifest.append((iid, pre + '/' + a['href'], a['media-type'], props))
+        first = None
+        for m in re.finditer(r'<itemref\b[^>]*idref=[\'"]([^\'"]+)', opf):
+            if m.group(1) in navs or m.group(1) not in ids:
+                continue
+            spine.append(ids[m.group(1)][0])
+            first = first or ids[m.group(1)][1]
+        def pref(points):
+            return [(lab, pre + '/' + src, pref(ch)) for lab, src, ch in points]
+        kind = KIND_WORD.get(t['kind'], t['kind'].capitalize())
+        toc.append(('%s %s: %s' % (kind, t['n'], t['title']), first, pref(_ncx_points(z.read('OEBPS/' + ncx)))))
+    # book cover, contents (EPUB 3 nav + NCX for older readers), package
+    spine_head = []
+    if cover_png:
+        shutil.copy(cover_png, os.path.join(oebps, 'cover.png'))
+        open(os.path.join(oebps, 'cover.xhtml'), 'w', encoding='utf8').write(COVER_XHTML)
+        manifest[:0] = [('cover-image', 'cover.png', 'image/png', 'cover-image'),
+                        ('cover-page', 'cover.xhtml', 'application/xhtml+xml', '')]
+        spine_head.append('cover-page')
+    def ol(points):
+        return '<ol>' + ''.join('<li><a href="%s">%s</a>%s</li>' % (html.escape(src), html.escape(lab),
+                                ol(ch) if ch else '') for lab, src, ch in points) + '</ol>'
+    open(os.path.join(oebps, 'nav.xhtml'), 'w', encoding='utf8').write(BOOK_NAV.replace('@LIST@', ol(toc)))
+    manifest.insert(len(spine_head) * 2 if cover_png else 0, ('nav', 'nav.xhtml', 'application/xhtml+xml', 'nav'))
+    spine_head.append('nav')
+    order = [0]
+    def points(ps):
+        outp = []
+        for lab, src, ch in ps:
+            order[0] += 1
+            outp.append('<navPoint id="np%d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="%s"/>%s'
+                        '</navPoint>' % (order[0], order[0], html.escape(lab), html.escape(src), points(ch)))
+        return ''.join(outp)
+    uid = 'urn:setup-study:' + os.path.splitext(os.path.basename(out))[0]
+    open(os.path.join(oebps, 'toc.ncx'), 'w', encoding='utf8').write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
+        '<head><meta name="dtb:uid" content="%s"/></head><docTitle><text>%s</text></docTitle><navMap>%s</navMap></ncx>'
+        % (uid, html.escape(title), points(toc)))
+    manifest.append(('ncx', 'toc.ncx', 'application/x-dtbncx+xml', ''))
+    import datetime
+    now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    opf = ('<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+           'unique-identifier="uid" xml:lang="en"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+           '<dc:identifier id="uid">%s</dc:identifier><dc:title>%s</dc:title><dc:creator>%s</dc:creator>'
+           '<dc:language>%s</dc:language><meta property="dcterms:modified">%s</meta>%s</metadata><manifest>%s'
+           '</manifest><spine toc="ncx">%s</spine></package>' % (
+               uid, html.escape(title), html.escape(subject), 'en', now,
+               '<meta name="cover" content="cover-image"/>' if cover_png else '',
+               ''.join('<item id="%s" href="%s" media-type="%s"%s/>' % (i, html.escape(h), mt,
+                       ' properties="%s"' % pr if pr else '') for i, h, mt, pr in manifest),
+               ''.join('<itemref idref="%s"/>' % i for i in spine_head + spine)))
+    open(os.path.join(oebps, 'content.opf'), 'w', encoding='utf8').write(opf)
+    open(os.path.join(work, 'META-INF', 'container.xml'), 'w', encoding='utf8').write(
+        '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+        '</rootfiles></container>')
+    if os.path.exists(out):
+        os.remove(out)
+    with zipfile.ZipFile(out, 'w') as zo:
+        zo.writestr(zipfile.ZipInfo('mimetype'), 'application/epub+zip', compress_type=zipfile.ZIP_STORED)
+        for root, _, files in os.walk(work):
+            for f in sorted(files):
+                p = os.path.join(root, f)
+                a = os.path.relpath(p, work).replace(os.sep, '/')
+                if a.startswith(('OEBPS/', 'META-INF/')):
+                    zo.write(p, a, compress_type=zipfile.ZIP_DEFLATED)
+
+
 def main():
     _env.ensure()
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -840,13 +978,17 @@ def main():
         if not os.path.exists(src):
             print('%s: SKIPPED (no %s)' % (t['id'], os.path.relpath(src, subject_dir)))
             continue
+        out = os.path.join(outdir, name + '.epub')
+        if '--book' in flags and os.path.exists(out) and \
+                os.path.getmtime(out) > max(os.path.getmtime(src), os.path.getmtime(__file__)):
+            print('%s: up to date  %s' % (t['id'], os.path.relpath(out, subject_dir)), flush=True)
+            continue
         work = os.path.join(study, 'kindle', name)
         shutil.rmtree(work, ignore_errors=True)
         os.makedirs(work)
         kind_word = KIND_WORD.get(t['kind'], t['kind'].capitalize())
         num = '%02d' % t['n']
         title = '%s %s: %s' % (kind_word, t['n'], t['title'])
-        out = os.path.join(outdir, name + '.epub')
         try:
             boxes = prepare(src, os.path.join(work, name + '.tex'), pages_dir, title, cfg.get('subject', ''))
             tcfg = open(os.path.join(TEMPLATES, 'kindle.cfg'), encoding='utf8').read()
@@ -879,6 +1021,30 @@ def main():
         except Exception as e:   # one bad topic must not stop the rest
             failed += 1
             print('%s: FAILED  %s  (work kept in %s)' % (t['id'], e, os.path.relpath(work, subject_dir)), flush=True)
+    if '--book' in flags and not failed:
+        items = [(t, os.path.join(outdir, t['name'] + '.epub')) for t in topics
+                 if os.path.exists(os.path.join(outdir, t['name'] + '.epub'))]
+        a, b = items[0][0], items[-1][0]
+        kind = KIND_WORD.get(a['kind'], a['kind'].capitalize())
+        label = '%s %s–%s' % (kind + 's', a['n'], b['n'])
+        name = 'book_%s-%s' % (a['id'], b['id'])
+        work = os.path.join(study, 'kindle', name)
+        shutil.rmtree(work, ignore_errors=True)
+        os.makedirs(work)
+        cover = None
+        if '--cover' in flags:
+            cover = os.path.join(work, 'bookcover.png')
+            make_cover(work, cover, cfg.get('subject', ''), kind + 's', '%02d–%02d' % (a['n'], b['n']),
+                       'All the summaries' if len(items) == len([x for x in cfg['topics'] if x.get('in_scope')
+                                                                 and x['kind'] == a['kind']]) else 'Summaries',
+                       exam_line(os.path.join(study, 'latex', 'summaries', a['name'] + '.tex'), cfg), seed=a['n'] * 31 + b['n'])
+        out = os.path.join(outdir, name + '.epub')
+        make_book(items, out, '%s — %s' % (cfg.get('subject', ''), label), cfg.get('subject', ''), cover,
+                  os.path.join(work, 'book'))
+        print('BOOK: OK  %s  %d KB, %d topics%s' % (os.path.relpath(out, subject_dir), os.path.getsize(out) // 1024,
+                                                    len(items), ', cover' if cover else ''), flush=True)
+        if '--keep' not in flags:
+            shutil.rmtree(work, ignore_errors=True)
     if os.path.isdir(os.path.join(study, 'kindle')) and not os.listdir(os.path.join(study, 'kindle')):
         os.rmdir(os.path.join(study, 'kindle'))
     sys.exit(1 if failed else 0)
