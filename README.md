@@ -129,6 +129,10 @@ Every fact must come from the slides. Anything added from past answers or genera
 **Is my course material uploaded anywhere?**
 No. Everything stays in your folder. The only downloads are the Python packages on the first run.
 
+## Contributing
+
+Found something that comes out wrong? Fix it for everyone: every change goes through a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, how to test, the quality cycles and the performance notes.
+
 ## License
 
 [MIT](LICENSE)
