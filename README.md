@@ -20,7 +20,7 @@ You have forty slide decks, a folder of old exams from the last ten years (half 
 - **one complete summary per lecture or lab**: every slide explained, in slide order, with a schema for every step of every process (the slides' own pictures cropped in only for static figures) and their examples solved (numbers checked with Python);
 - **a question bank**: every past-exam question filed under its topic, with the official answer when there is one, and a table of what comes up most;
 - **a mega mock exam** built from those patterns, longer than the real one on purpose, with a **separate solutions file** that shows the reasoning, cites the slide, and draws the timelines and diagrams the questions ask for.
-- **optionally, an EPUB of each topic summary** for reading on a Kindle or any e-reader: reflowable text, sharp drawings and formulas, a table of contents and a plain cover if you want one.
+- **optionally, an EPUB of each topic summary** for reading on a Kindle or any e-reader, and **one book with the whole course**: reflowable text that follows your font size, sharp drawings and formulas, a table of contents and a plain cover if you want one.
 
 <p align="center">
   <img src="assets/before-after.svg" width="860" alt="Before: 22 lecture PDFs, 10 lab handouts and 34 past exams, half scanned. After: one summary PDF per lecture and lab, a mock exam and its solutions in pdf/">
@@ -43,7 +43,7 @@ my-subject/
     summaries/                       topic01.pdf  topic02.pdf ...  lab01.pdf ...
     mega_exam.pdf
     mega_exam_solutions.pdf
-    kindle/                          topic01.epub ...  (only if you ask for the e-reader version)
+    kindle/                          topic01.epub ...  book_T01-T12.epub  (only if you ask for the e-reader version)
   .study/                            hidden: config, question bank, converted text, page images, LaTeX
 ```
 
@@ -73,7 +73,7 @@ As a Claude Code plugin, in two separate prompts:
 /plugin install setup-study@setup-study
 ```
 
-You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run installs everything else. Per-system details, known problems and uninstalling: **[INSTALL.md](INSTALL.md)**. Codex, Cursor, Gemini CLI and other agents: [Other agents (untested)](INSTALL.md#other-agents-untested).
+You also need LaTeX with `latexmk` and Python 3.12–3.14; the first run installs everything else. The optional Kindle books also need `tex4ebook` and `dvisvgm` (included in TeX Live) and `rsvg-convert` (`brew install librsvg`, `apt install librsvg2-bin`). Per-system details, known problems and uninstalling: **[INSTALL.md](INSTALL.md)**. Codex, Cursor, Gemini CLI and other agents: [Other agents (untested)](INSTALL.md#other-agents-untested).
 
 > Only install it from this repository. It is Markdown and Python scripts, never binaries.
 
@@ -111,6 +111,7 @@ The agent does the reading and writing. The mechanical work is done by small Pyt
 | `build.py` | compiles a `.tex` into `pdf/` and prints only errors, broken references and overflowing lines |
 | `check.py` | finds missing summaries, exam/solution mismatches, steps told in prose instead of drawn, and questions that ask for a drawing their solution lacks |
 | `bank.py` | moves, removes and counts question-bank entries; sorts the patterns table |
+| `kindle.py` | turns the topic summaries into EPUBs, and optionally into one book for the whole course; simple formulas and symbols become text, so they scale with the reader's font; rebuilds only the topics that changed |
 
 ## FAQ
 
@@ -126,12 +127,15 @@ They are rendered to images and the agent reads them (this needs a model with vi
 **Will it invent things?**
 Every fact must come from the slides. Anything added from past answers or general knowledge is marked *(not in the slides)*, and slide errors or ambiguities are flagged instead of being silently fixed.
 
+**How do I get the summaries on my Kindle?**
+Ask for the e-reader version and send the EPUBs with Send to Kindle **as EPUB** (do not convert them to PDF). Images are in 16 greys, as e-ink shows them, so a whole course fits under the 25 MB email limit. If something looks wrong on your device, [open an issue](CONTRIBUTING.md).
+
 **Is my course material uploaded anywhere?**
 No. Everything stays in your folder. The only downloads are the Python packages on the first run.
 
 ## Contributing
 
-Found something that comes out wrong? Fix it for everyone: every change goes through a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, how to test, the quality cycles and the performance notes.
+Found something that comes out wrong? Fix it for everyone: open an issue, or send the fix as a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains the workflow, how to test a change, the regular quality cycles and why the scripts stay in Python.
 
 ## License
 
