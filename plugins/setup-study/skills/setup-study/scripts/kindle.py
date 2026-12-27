@@ -93,6 +93,7 @@ MATHSYM = {
     'forall': '∀', 'exists': '∃', 'ldots': '…', 'dots': '…', 'cdots': '⋯', 'sum': 'Σ', 'prod': 'Π',
     'langle': '⟨', 'rangle': '⟩', 'pm': '±', 'top': '⊤', 'bot': '⊥', 'lceil': '⌈', 'rceil': '⌉',
     'lfloor': '⌊', 'rfloor': '⌋', 'mid': '|', 'vert': '|', 'star': '⋆', 'circ': '∘', 'prime': '′',
+    'checkmark': '✓',
     'max': 'max', 'min': 'min', 'arg': 'arg', 'log': 'log', 'exp': 'exp',
     'quad': '  ', 'qquad': '    ', ',': ' ', ';': ' ', ':': ' ', '!': '', ' ': ' ',
     'left': '', 'right': '', 'big': '', 'Big': '', 'bigl': '', 'bigr': '', 'Bigl': '', 'Bigr': '',
@@ -142,6 +143,21 @@ def inline_math_text(t):
     r = re.sub(r'\s*([=≤≥≠<>←→⇒⇔∈∉⊆⊂∪∩≈≡⊨])\s*', r' \1 ', r)          # spaced like math relations
     r = re.sub(r'(?<=[\w)}])\s*([+−])\s*(?=[\w(\\])', r' \1 ', r)   # binary + and −, not unary
     return re.sub(r'\s+', ' ', r).strip()
+
+
+def _simplify_macro_math(pre):
+    """simplify_inline_math inside the body of every \\newcommand of the preamble."""
+    out, last = [], 0
+    for m in re.finditer(r'\\(?:re)?newcommand\*?\{\\[A-Za-z]+\}(?:\[\d\](?:\[[^\]]*\])?)?(?=\{)', pre):
+        if m.start() < last:
+            continue
+        try:
+            body, end = _group(pre, m.end())
+        except ValueError:
+            continue
+        out.append(pre[last:m.end()] + '{' + simplify_inline_math(body) + '}')
+        last = end
+    return ''.join(out) + pre[last:]
 
 
 def simplify_inline_math(body):
@@ -604,6 +620,9 @@ def prepare(src_tex, out_tex, pages_dir, title, author):
     # \color inside a TikZ font= key leaves an unbalanced group in dvisvgm's output; colour is lost on e-ink anyway
     body = re.sub(r'(font\s*=\s*\{?[^,\]]*?)\\color\{[^{}]*\}', r'\1', body)
     body = simplify_inline_math(body)
+    # the same for the simple $...$ in macros of the preamble (\newcommand{\ok}{\textcolor{..}{$\checkmark$}}):
+    # as pictures, a lone symbol in a table cell becomes a tiny PNG that some Kindles blow up to the screen width
+    pre = _simplify_macro_math(pre)
     body = _slidefigs(_slide_macros(pre, body), pages_dir, work, sizes)
     # contents after the title block (also feeds the EPUB nav/NCX)
     body = re.sub(r'(\\end\{center\}\n)', r'\1\\tableofcontents\n', body, count=1)
